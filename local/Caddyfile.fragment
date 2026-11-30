@@ -170,8 +170,14 @@ __CODE_DOMAIN__ {
 
 			# Direkter, authentisierter Healthcheck durch denselben SSH-Tunnel:
 			# er erkennt einen toten oder nicht mehr erreichbaren Mac-Upstream.
+			# 5s statt 30s: solange der einzige Upstream als down markiert ist,
+			# antwortet Caddy 503 (handle_errors -> tunnel-down.html). Nach jedem
+			# Tunnelstart sind das sonst bis zu 30 s "kaputt", obwohl der Forward
+			# schon steht (gemessen 2026-11-30: Forward 00:46:17, "host is up"
+			# erst 00:46:38). Der Preis ist ein kleiner authentisierter Request
+			# alle 5 s durch den Tunnel.
 			health_uri /api/info
-			health_interval 30s
+			health_interval 5s
 			health_timeout 4s
 			health_status 200
 			health_fails 3

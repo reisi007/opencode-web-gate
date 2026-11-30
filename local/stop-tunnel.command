@@ -238,8 +238,8 @@ else
 fi
 echo "  https://$WEB/ ohne Cookie: weiter 302 -> /login.html. Das Gate steht, der Weg zum"
 echo "  Mac fehlt: erst angemeldete Requests sehen es — Caddy bekommt 502 vom Proxy und"
-echo "  liefert tunnel-down.html, der aktive Healthcheck (30s, 3 Fehlschlaege) setzt den"
-echo "  Upstream auf down (Caddyfile.fragment Z. 61-66 und 91-100)."
+echo "  liefert tunnel-down.html, der aktive Healthcheck (5 s, 3 Fehlschlaege) setzt den"
+echo "  Upstream auf down (Caddyfile.fragment Z. 171-185)."
 echo "  Unberuehrt: der gemeinsame OpenCode-Dienst und laufende TUI-Sessions."
 echo "  Wieder starten: ./start-tunnel.command   (hebt das disable wieder auf)"
 echo "  Log: tail -20 /tmp/code-tunnel.log"

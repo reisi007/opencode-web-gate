@@ -175,8 +175,13 @@ __REMOTE_DOMAIN__ {
 			# Direkter, authentisierter Healthcheck auf denselben Container:
 			# ein unerreichbarer oder nicht bereiter Upstream wird für neue
 			# Requests als unhealthy markiert.
+			# 5s statt 30s: solange der einzige Upstream down ist, antwortet Caddy
+			# 503 (handle_errors -> tunnel-down.html). Nach einem Neustart von
+			# code-dev waeren das sonst bis zu 30 s "kaputt", obwohl der Container
+			# antwortet; umgekehrt faellt ein toter Upstream in 5s*3 statt in
+			# 30s*3 auf.
 			health_uri /api/info
-			health_interval 30s
+			health_interval 5s
 			health_timeout 4s
 			health_status 200
 			health_fails 3

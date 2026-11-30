@@ -99,11 +99,21 @@ denselben VPS-Port konkurrieren (`ExitOnForwardFailure`).
 nichts wird angefasst. Nach einem **Key-Wechsel** greift der Fast-Path nicht (der laufende
 Agent hat sein `.env` schon gelesen), der Tunnel wird dann bewusst neu gestartet.
 
+Ein frischer Start braucht ein paar Sekunden, und zwar sichtbar: `launchctl bootstrap`
+startet `run.sh` per `RunAtLoad`, `autossh` bindet den VPS-Port, und **Caddy** markiert den
+Upstream erst beim nächsten Health-Probe (5 s) wieder als `up` — bis dahin antwortet die
+Domain 503 (`tunnel-down.html`), obwohl der Tunnel steht. Ein zweiter Start ändert daran
+nichts; er ist ein No-op („Tunnel läuft bereits").
+
 ```bash
 launchctl print  gui/$(id -u)/com.code-tunnel   # Status
 tail -f /tmp/code-tunnel.log                    # Log (run.sh + ssh/autossh)
+tail -f /tmp/code-tunnel-setup.log              # Log des Doppelklicks (bootstrap.sh)
 ./stop-tunnel.command                           # stoppen (siehe unten)
 ```
+
+Das Setup-Log gibt es, weil der Doppelklick sein Fenster sofort schließt: ohne die Datei
+wäre eine Fehlermeldung aus `bootstrap.sh` (oder aus dem Vordergrund-Fallback) unsichtbar.
 
 Ohne launchd/Key (Fremd-Mac) fällt `start-tunnel.command` auf `./run.sh` im Vordergrund
 zurück — dann Fenster offen lassen.
@@ -166,7 +176,7 @@ Zustand und endet mit Exit 0.
 Was danach sichtbar ist: `https://CODE_DOMAIN/` liefert **ohne** Cookie weiter
 `302 → /login.html` (das Gate steht, der Forward wird nie erreicht). Erst
 angemeldete Requests sehen den Tunnel: Caddy bekommt `502` vom Proxy und
-liefert `tunnel-down.html`, der aktive Healthcheck (30 s, 3 Fehlschläge) setzt
+liefert `tunnel-down.html`, der aktive Healthcheck (5 s, 3 Fehlschläge) setzt
 den Upstream auf `down`.
 
 Fixe Ports statt random: VPS `172.18.0.1:18731` → Mac `127.0.0.1:49374` (`REMOTE_PORT`/`REMOTE_BIND` in `.env`; den Mac-Port liefert `opencode service status`, `LOCAL_PORT` ist nur der Fallback). Serverseitig einmalig: `GatewayPorts clientspecified` in `/etc/ssh/sshd_config` + `systemctl reload sshd`.

@@ -880,9 +880,10 @@ ohne Idle-Pool. SSE wird von Caddy automatisch ungepuffert weitergereicht; ein
 globales `flush_interval -1` bleibt bewusst weg, weil es redundant wäre und
 auch alle normalen Responses beeinflussen würde.
 
-Zusätzlich prüft Caddy alle 30 Sekunden direkt und mit OpenCode-Basic-Auth
+Zusätzlich prüft Caddy alle 5 Sekunden direkt und mit OpenCode-Basic-Auth
 `/api/info`. Erst nach drei Fehlversuchen wird der Upstream für neue Requests
-als `unhealthy` markiert; der Healthcheck läuft ohne Umweg über die Custom-Auth.
+als `unhealthy` markiert (bei 5 s also nach ~15 s statt nach ~90 s); der
+Healthcheck läuft ohne Umweg über die Custom-Auth.
 `forward_auth` wird nur beim Start eines Requests bzw. WebSocket-Handshakes
 geprüft, nicht erneut für einen bereits laufenden SSE-/WebSocket-Stream.
 `stream_timeout 24h` und `stream_close_delay 5m` gelten für WebSocket-Upgrades

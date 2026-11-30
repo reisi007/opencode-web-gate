@@ -143,12 +143,27 @@ Aenderungen gehoeren in die Vorlage, sonst ueberschreibt der naechste
   unveraendert ist. Nach einem **Key-Wechsel** greift der Fast-Path nicht (der
   laufende Agent hat `.env` schon gelesen) — der Tunnel-Restart dort ist
   gewollt, keine Doppelstart-Bug.
+- **Kein `kickstart -k` nach `launchctl bootstrap`.** `RunAtLoad` hat `run.sh`
+  gerade gestartet; `-k` killt genau diese frische Instanz, und launchd schiebt
+  den Neustart per `ThrottleInterval` um 10 s (`service spawn deferred by 10
+  seconds due to throttle`). Gemessen am 2026-11-30 00:46:06: Spawn `.539`,
+  SIGTERM `.552`, echter Start erst `.553` + 10 s — 10 s ohne `run.sh`, und der
+  Doppelklick wirkt, als haette er nicht gestartet. `bootstrap.sh` greift
+  deshalb nur mit `kickstart` **ohne** `-k` ein, wenn der Job geladen ist, aber
+  kein `state = running` zeigt (`job_running`).
 
 ## 8. Doppelklick startet mit minimalem PATH
 
 `run.sh` exportiert `~/.opencode/bin` + Homebrew-Pfade selbst, weil
 `start-tunnel.command` aus dem Finder heraus mit einem reduzierten PATH startet.
 Diese Zeile nicht entfernen, sonst findet der Doppelklick `opencode` nicht.
+
+Der ganze Lauf landet zusaetzlich in `/tmp/code-tunnel-setup.log` (600): der
+Doppelklick schliesst das Terminal am Ende sofort, eine Fehlermeldung aus
+`bootstrap.sh` waere sonst unsichtbar. Das `tee` in `start-tunnel.command`
+erfasst auch den Vordergrund-Fallback (`exec ./run.sh`), der ohne launchd sonst
+nur im Fenster schriebe. Am 2026-11-30 war genau so nicht mehr
+rekonstruierbar, woran ein Start vor `launchctl enable` abbrach.
 
 ## 9. Was in diesem Ordner escaped wird — und was nicht
 
@@ -183,6 +198,18 @@ Caddyfile, sie wird nicht deployed, sie ist Text.
 - `health_headers { Authorization … }` im Healthcheck nicht entfernen: ohne den
   Header ist `/api/info` durch das Basic-Passwort 401 und der Healthcheck meldet
   dauerhaft unhealthy.
+- `health_interval 5s`, nicht 30s — in **beiden** Fragmenten (`local/`, `remote/`).
+  Solange der einzige
+  Upstream als down markiert ist, antwortet Caddy 503 (`handle_errors` ->
+  `tunnel-down.html`). Mit 30 s blieb es nach jedem Tunnelstart bis zu 30 s
+  "kaputt", obwohl der Forward schon stand (2026-11-30: Forward 00:46:17,
+  `host is up` erst 00:46:38). Mit 5 s ist der Rueckweg typisch 5 s (erster
+  erfolgreicher Probe gewinnt) und im schlechtesten Fall zwei Intervalle.
+  Preis: ein **langsamer, aber lebender** Upstream faellt nach drei Fehlproben
+  jetzt in ~15 s auf `down` statt in ~90 s — das ist gewollt, aber es ist ein
+  Trade-off, kein reiner Gewinn. Die laufende Kopie liegt im `caddyfile`-Repo
+  (`conf/40-code-tunnel.caddy`, `conf/50-remote-code.caddy`) — dort aendern,
+  dort `./sync.sh` (validate + reload).
 - `__OPENCODE_BASIC__` ist der **Mac**-Wert aus `../.env`, nicht der Remote-Wert:
   der Tunnel-Block `code.all-the.rest` und der `remote-code`-Block injizieren
   getrennt ihre jeweiligen Werte — die beiden Bloecke **nicht** angleichen. Zwei
@@ -257,7 +284,7 @@ Drei Fallen, jeweils mit derselben Ursache — die Erkennung ist absichtlich eng
 `forward_auth` zuerst: `https://CODE_DOMAIN/` liefert `302 → /login.html`, mit
 und ohne Tunnel. Den Tunnel sieht erst ein *angemeldeter* Request — dann 502 aus
 dem Proxy, und `handle_errors` liefert `tunnel-down.html`; ebenso setzt der
-aktive Healthcheck (30 s Intervall, 3 Fehlschlaege) den Upstream auf `down`.
+aktive Healthcheck (5 s Intervall, 3 Fehlschlaege) den Upstream auf `down`.
 Wer nach dem Stopp `curl -o /dev/null -w '%{http_code}' https://CODE_DOMAIN/`
 laufen laesst und 502 erwartet, hat das Gate und nicht den Tunnel gemessen.
 

@@ -75,6 +75,18 @@ set_env() {
 key_auth_works() { "${KEY_SSH[@]}" "$TARGET" true >/dev/null 2>&1; }
 forward_up() { "${KEY_SSH[@]}" "$TARGET" "ss -tln 2>/dev/null | grep -q ':$REMOTE'" >/dev/null 2>&1; }
 agent_loaded() { launchctl print "gui/$(id -u)/$LABEL" >/dev/null 2>&1; }
+# Laeuft der Job, oder ist er nur geladen? `launchctl print` meldet
+# "state = running" nur mit lebendem Prozess; "spawn scheduled"/"not running"
+# heisst geladen, aber tot. grep -c statt -q: unter `set -o pipefail` beendet
+# -q den launchctl-Upstream per SIGPIPE, die Pipeline gilt als fehlgeschlagen
+# und ein vorhandener Treffer wuerde nie erkannt (dieselbe Falle wie beim
+# rsync-Guard in setup.sh/sync.sh).
+job_running() {
+  local hits
+  hits="$(launchctl print "gui/$(id -u)/$LABEL" 2>/dev/null \
+          | grep -c '^[[:space:]]*state = running$' || true)"
+  [ "${hits:-0}" -gt 0 ]
+}
 # Laeuft der Tunnel mit dem konfigurierten Key? Ein laufender Agent hat sein .env
 # schon gelesen — nach einem Key-Wechsel muss er neu gestartet werden, sonst
 # behaelt er den alten Key. Das Muster nimmt die Forward-Signatur dazu, damit die
@@ -185,10 +197,28 @@ if agent_loaded; then
 fi
 launchctl bootstrap "gui/$(id -u)" "$AGENT_FILE" || die "launchctl bootstrap fehlgeschlagen"
 agent_loaded || die "Agent $LABEL nicht geladen"
-# kickstart statt nur RunAtLoad: der Job kann geladen, aber sein Prozess tot sein
-# (KeepAlive ist dann erst nach ThrottleInterval wieder dran).
-launchctl kickstart -k "gui/$(id -u)/$LABEL" 2>/dev/null || true
-ok "Agent geladen (gui/$(id -u)/$LABEL)"
+# KEIN `kickstart -k` nach dem bootstrap: RunAtLoad hat run.sh gerade gestartet,
+# -k killt genau diese frische Instanz. launchd legt den Neustart dann auf
+# ThrottleInterval (10 s) — gemessen am 2026-11-30 00:46:06: Spawn `.539`,
+# SIGTERM `.552`, "service spawn deferred by 10 seconds due to throttle", der
+# echte Start erst bei `.553` + 10 s. Ergebnis: 10 s ohne run.sh, und der
+# Doppelklick wirkt, als haette er nicht gestartet.
+# Eingegriffen wird nur, wenn der Job geladen ist, aber kein Prozess laeuft
+# (dann `kickstart` ohne -k). Der Spawn nach RunAtLoad braucht Millisekunden,
+# deshalb kurz nachsehen statt blind zu feuern.
+for _ in $(seq 1 10); do
+  job_running && break
+  sleep 0.5
+done
+if job_running; then
+  ok "Agent geladen, run.sh laeuft (RunAtLoad)"
+else
+  launchctl kickstart "gui/$(id -u)/$LABEL" 2>/dev/null || true
+  # Kein zweiter `job_running`-Check: der Spawn braucht Millisekunden, ein
+  # sofortiger Check wuerde regelmaessig "laeuft nicht" melden. Der Beleg kommt
+  # aus der Forward-Pruefung weiter unten (warn nach 60 s).
+  ok "Agent geladen, kickstart ausgeloest (Job lief nicht)"
+fi
 
 for _ in $(seq 1 30); do
   forward_up && break
