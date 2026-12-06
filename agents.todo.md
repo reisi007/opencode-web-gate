@@ -26,6 +26,8 @@ unabhängigen Review und erfolgreicher Verifikation entfernt.
   braucht eine bewusste Owner-Entscheidung; die Doku hält beide Stände offen.
   Belege: `remote/README.md` („RAM- und Swap-Limits“), `remote/AGENTS.md` §9,
   `remote/docker-compose.yml` (Kommentarblock), `.env.example`.
+  **Stand 2026-12-06:** `.env.example` nennt keine RAM-Werte mehr; Belege sind
+  Compose-Default und Host-`.env`.
 
 - [x] **Portainer-Exit: Doku und Deploy-Skripte im Repo vorbereitet.**
   Root-`README.md`, `AGENTS.md`, `local/README.md`, `local/AGENTS.md`,
@@ -378,6 +380,7 @@ unabhängigen Review und erfolgreicher Verifikation entfernt.
   messen ueber 1-2 h: `ps -o rss=` des TUI-Kinds gegen die Kill-Zeilen in
   `/tmp/code-tunnel.log`. Reisst es wieder, ist nicht "die Zahl zu klein",
   sondern ein Wachstum im Kind (dann melden, nicht weiter hochdrehen — §6).
+  **Obsolete (2026-12-06):** Mac-Tunnel/`local/` entfernt, kein Nachmessen mehr.
 
 ## 2026-10-15
 
@@ -419,6 +422,8 @@ unabhängigen Review und erfolgreicher Verifikation entfernt.
   Edge-Kennung; live ist die Edge-Kennung die Login-Kennung. Zu portieren,
   inkl. Platzhalter (`__OPENCODE_USER__`/`__OPENCODE_BASIC_HASH__` entfallen
   zugunsten eines Edge-Credential-Platzhalters).
+  **Obsolete (2026-12-06) für `local/Caddyfile.fragment`:** mit `local/` entfernt;
+  offen bleibt nur die live geführte Caddyfile in `../caddyfile`.
 - [ ] **Ergaenzung zum Credential-Rotations-Ticket (2026-10-07,
   `caddyfile/Caddyfile` Heads 441/451/…):** der `@api_ok`-base64-Wert ist jetzt
   das reversible base64 der **Login-Kennung** — dasselbe History-Rewrite-Ticket
@@ -449,11 +454,15 @@ unabhängigen Review und erfolgreicher Verifikation entfernt.
   naechsten Start durch). Der `CORS_ORIGIN`-Key selbst ist lokal in `.env`
   gesetzt, der Remote-Key gehoert in `/opt/stacks/dev-vm/.env` (kein
   DB-Patch mehr).
+  **Obsolete (2026-12-06):** lokaler `run.sh`-Pfad entfernt; `CORS_ORIGIN` nur
+  noch in der Host-`.env` des `dev-vm`-Stacks.
 - [ ] **Echte Basic-Credentials in `caddyfile/Caddyfile` (Heads 441/451/562/573,
   vorbestehend, nicht aus einem Task-Diff).** Entscheidung 2026-10-07:
   **Später** — eigenes Ticket: rotieren (beide Wege + Host-`.env` + `.env`) und
   History-Rewrite, sonst liegen die Klartext-Credentials dauerhaft in der
   Git-Historie. Fund aus Caddy-Verify N7, dort nicht angefasst.
+  **Nur noch remote (2026-12-06):** kein "beide Wege" mehr — ein VHost in
+  `../caddyfile` und die Host-`.env` von `dev-vm`.
 
 ## 2026-10-02
 
@@ -616,6 +625,8 @@ unabhängigen Review und erfolgreicher Verifikation entfernt.
   `POST` auf die Collection liefert `404`). Deshalb per HTTP nicht erreichbar.
   **Zu tun:** im Browser eine PTY oeffnen, in den DevTools den `101` samt
   `Sec-WebSocket-Accept` am Network-Tab gegen `remote-code` **und** `code` belegen.
+  **Nur noch remote (2026-12-06):** `code`/Mac-Tunnel ist entfernt, nur noch
+  `remote-code.all-the.rest` belegen.
 
 - [ ] **Lokaler Tunnel: Supervision im Realbetrieb verifizieren** — `local/bootstrap.sh` richtet
   beim Start alles ein (autossh, bestehender Key `~/.ssh/id_rsa` via macOS-Keychain, LaunchAgent
@@ -633,6 +644,8 @@ unabhängigen Review und erfolgreicher Verifikation entfernt.
   `:8080`). **Offen:** ein echter Sleep/WLAN-Wechsel, ein Reboot (Login-Autostart)
   und der Fall, dass die Login-Keychain nach dem Login gesperrt bleibt (dann
   Restart-Schleife).
+  **Obsolete (2026-12-06):** Mac-Tunnel und LaunchAgent entfernt; das ganze
+  Ticket entfaellt mit der Deaktivierung des lokalen Weges.
 
 ## 2026-09-25
 

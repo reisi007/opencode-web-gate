@@ -12,7 +12,7 @@ button{width:100%;padding:10px;background:#007acc;border:none;color:#fff;font-we
 button:hover{background:#005999}
 button:disabled{opacity:.5;cursor:wait}
 #error{color:#ff6b6b;font-size:.9rem;margin-top:10px;display:none}
-#tunnel{color:#ffb86b;font-size:.9rem;margin-top:10px;display:none}
+#offline{color:#ffb86b;font-size:.9rem;margin-top:10px;display:none}
 </style>
 </head>
 <body>
@@ -24,7 +24,7 @@ button:disabled{opacity:.5;cursor:wait}
 <button type="submit" id="btn">Anmelden</button>
 </form>
 <div id="error">Zugangsdaten falsch!</div>
-<div id="tunnel">Login ok, aber der Mac-Tunnel ist offline. Bitte am Mac <code>start-tunnel.command</code> starten und dann erneut anmelden.</div>
+<div id="offline">Login ok, aber der OpenCode-Dienst ist gerade nicht erreichbar. Bitte in K&uuml;rze erneut versuchen.</div>
 </div>
 <script>
 (async () => {
@@ -47,14 +47,14 @@ document.getElementById('f').addEventListener('submit', async (e) => {
     })
   });
   if (!res.ok) { err.style.display = 'block'; btn.disabled = false; return; }
-  // Login ok -> Tunnel pruefen (HEAD /): 502/503/504 oder Netzfehler = Mac offline
-  const tun = document.getElementById('tunnel');
+  // Login ok -> Upstream pruefen (HEAD /): 502/503/504 oder Netzfehler = Dienst nicht erreichbar
+  const off = document.getElementById('offline');
   try {
     const h = await fetch('/', {method: 'HEAD', redirect: 'manual'});
     if (h.status === 502 || h.status === 503 || h.status === 504) {
-      tun.style.display = 'block'; btn.disabled = false; return;
+      off.style.display = 'block'; btn.disabled = false; return;
     }
-  } catch { tun.style.display = 'block'; btn.disabled = false; return; }
+  } catch { off.style.display = 'block'; btn.disabled = false; return; }
   window.location.href = '/';
 });
 </script>

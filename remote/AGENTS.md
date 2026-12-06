@@ -274,12 +274,12 @@ Autoupdate des Servers, nicht diesen Block.
   keine Liste. Voraussetzung: der `caddy`-Service haengt an `webnet` **und**
   `code-remote`, beide `external: true`. Ein unersetzter Platzhalter ist kein
   Log-Fehler — mit `grep -n '__[A-Z_]*__' Caddyfile` gegenpruefen,
-  `sync.sh validate` faengt das nicht.
+  `sync.sh validate` im caddyfile-Repo faengt das nicht.
 
 ## 12. `AUTH_HASH` ist bcrypt oder PBKDF2 — kein Klartext-Fallback
 
-Beide Sidecars failen closed: unbekanntes Format -> `SystemExit`, bcrypt-Hash
-ohne Modul -> refuses to start. Das ist gewollt. Kein "Fallback auf
+Der Sidecar `code-auth-remote` failt closed: unbekanntes Format -> `SystemExit`,
+bcrypt-Hash ohne Modul -> refuses to start. Das ist gewollt. Kein "Fallback auf
 Klartext-Vergleich" einbauen, um einen Start zu erzwingen — der Fehler soll an
 der Ursache sichtbar sein.
 
@@ -287,10 +287,10 @@ der Ursache sichtbar sein.
 
 `AUTH_HASH` = Login-Seite (Cookie-Gate, bcrypt, `AUTH_USER`).
 `OPENCODE_PASSWORD` = `opencode serve`-Serverpasswort, das Caddy per
-`header_up Authorization` injiziert; sie duerfen pro Weg verschieden sein, der
-Login der Login-Seite hat damit nichts zu tun. Ein 401 auf `/api/login` ist ein
-`AUTH_HASH`-Problem, ein 401 auf `/api/info` ein Basic-Problem. Diagnosebefehle
-stehen in [`../AGENTS.md`](../AGENTS.md) Abschnitt 5.
+`header_up Authorization` injiziert; die beiden sind absichtlich verschieden,
+der Login der Login-Seite hat damit nichts zu tun. Ein 401 auf `/api/login` ist
+ein `AUTH_HASH`-Problem, ein 401 auf `/api/info` ein Basic-Problem.
+Diagnosebefehle stehen in [`../AGENTS.md`](../AGENTS.md) Abschnitt 6.
 
 ## 14. `/projects` liegt auf einem 100-GB-Loopback — die sieben Regeln
 
@@ -428,7 +428,7 @@ Container-Env. Eine Variable sieht der Container nur, wenn sie im
 
 ## 19. OPTIONS wird vor `forward_auth` beantwortet — Blanket, mit benannten Grenzen
 
-Gilt fuer **beide** Sites (`code` **und** `remote-code`). Vor dem
+Gilt fuer die Site `remote-code`. Vor dem
 Catch-all-`handle` steht ein `@options method OPTIONS`-Block mit statischem 204
 und den `Access-Control-Allow-*`-Headern.
 
@@ -437,7 +437,7 @@ damit keinen `auth`-Cookie, antwortet 401, `handle_response @denied` macht darau
 `redir * /login.html 302` — und der Browser bricht den Preflight ab. Der Block
 ist die einzige Stelle, an der die Origin ohne Cookie durchgelassen werden kann.
 **ACAO an echten Responses soll** separat aus `opencode serve --cors` kommen
-(§18 / `local/run.sh`).
+(§18; `CORS_ORIGIN` kommt aus der Host-`.env`).
 
 **Grenzen — beide sind gewollt und keine Bugs:**
 

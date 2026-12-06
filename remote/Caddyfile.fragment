@@ -1,4 +1,4 @@
-# Fragment ZWEITER Weg: __REMOTE_DOMAIN__ (VPS-nativ, Mac-Tunnel bleibt).
+# Fragment fuer den einzigen Zugang: __REMOTE_DOMAIN__ (VPS-nativ, Stack dev-vm).
 # Ablage NUR als Vorlage hier — echte Secrets nie committen, Platzhalter
 # manuell fuellen (siehe Root-README: Passwoerter & Caddy-Basic).
 # Platzhalter zum Ersetzen: __REMOTE_DOMAIN__, __CODE_SITE__, __CORS_ORIGIN__
@@ -21,13 +21,13 @@
 # dekodiert nichts, er vergleicht nur Strings). Platzhalter deshalb nach dem
 # Uebernehmen mit `grep -n '__[A-Z_]*__' Caddyfile` gegenpruefen.
 # Dann im caddyfile-Repo in Caddyfile uebernehmen + ./sync.sh (validate + reload).
-# Voraussetzung VPS: Stack `code-remote` laeuft (stack/docker-compose.remote.yml),
-# Caddy haengt zusaetzlich im externen Netz `code-remote` (siehe remote/README.md).
+# Voraussetzung VPS: Stack `dev-vm` laeuft, Caddy haengt im externen Netz
+# `code-remote` (siehe remote/README.md).
 __REMOTE_DOMAIN__ {
 	import security_headers
 	import compress
 
-	# statische Login-Seite (gleiche wie __CODE_DOMAIN__, rsync/ssh aus apps/web/dist)
+	# statische Login-Seite (Quelle: remote/web/, Publish per remote/sync-web.sh)
 	handle /login.html {
 		root * /srv/websites/__CODE_SITE__
 		file_server
@@ -44,7 +44,7 @@ __REMOTE_DOMAIN__ {
 		reverse_proxy code-auth-remote:8081
 	}
 
-	# OpenCode-SW precache-Bug neutralisieren (wie Mac-Fragment)
+	# OpenCode-SW precache-Bug neutralisieren
 	handle /sw.js {
 		header Content-Type "application/javascript"
 		respond `/* service worker disabled */` 200

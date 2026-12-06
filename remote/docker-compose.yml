@@ -1,4 +1,4 @@
-# Stack: dev-vm — ZWEITER Weg neben Mac-Tunnel (CODE_DOMAIN bleibt).
+# Stack: dev-vm — einziger Zugang (remote-code.all-the.rest).
 # Deploy: ./remote/deploy.sh (rsync -> zufälliger .compose.candidate.*-Pfad im
 # Stack-Ordner, Compose- und RAM-Limit-Validierung, atomarer Austausch gegen
 # compose.yaml, danach docker compose up -d --wait). --dry-run prüft Host-Dateien
@@ -33,7 +33,7 @@
 #                         wenn keine Session aktiv ist (busy → vertagt);
 #                         mit always immer neustarten (kann Runs abbrechen)
 #   AUTH_USER           default admin
-#   AUTH_HASH           Pflicht (bcrypt $2a$... 60 Zeichen ODER pbkdf2$... vom setup.sh)
+#   AUTH_HASH           Pflicht (bcrypt $2a$... 60 Zeichen ODER pbkdf2$...)
 #   AUTH_SECRET         Pflicht (64 Hex, openssl rand -hex 32)
 #   SESSION_TTL         default 43200
 #   IMAGE               default ghcr.io/reisi007/opencode-web-dev-baseline:latest

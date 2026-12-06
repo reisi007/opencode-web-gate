@@ -1,4 +1,4 @@
-# Remote-Weg / Prod (VPS-nativ)
+# Remote-Zugang / Prod (VPS-nativ)
 
 * Image `opencode-web-dev-baseline` (`Dockerfile` hier): Debian bookworm-slim +
   Node 26.x + pnpm + PHP 8.5 (Sury) + Composer v2 + `gh` + Docker-CLI + **opencode** (v2)
@@ -49,11 +49,9 @@
 
 ## Deploy (rsync/ssh, kein Portainer)
 
-1. Passwort/Hash in Root-`.env` setzen (Mac-Weg, siehe Root-README). Die
-   Remote-Werte stehen in der Host-`.env`
-   `/opt/stacks/dev-vm/.env`, die die bisherigen Werte enthält und **nie** aus
-   dem Repo erzeugt oder überschrieben wird. Caddy-Basic in globaler Caddyfile
-   setzen.
+1. Passwort/Hash in der Host-`.env` `/opt/stacks/dev-vm/.env` pflegen (siehe
+   Root-README). Sie enthält die bisherigen Werte und wird **nie** aus dem Repo
+   erzeugt oder überschrieben. Caddy-Basic in globaler Caddyfile setzen.
 2. Image: Daily-CI (`.github/workflows/build-baseline.yml`, 04:00 UTC taeglich,
    `ghcr.io/reisi007/opencode-web-dev-baseline:latest`) — oder einmalig per
    `workflow_dispatch`. `IMAGE` zeigt auf dieses Tag. Watchtower bleibt global
@@ -88,6 +86,23 @@
 
 Hintergrund und Migrationsstand:
 [`strato-vps#1`](https://github.com/reisi007/strato-vps/issues/1).
+
+## Statische Login-Seiten
+
+`login.html` und `tunnel-down.html` liegen in `remote/web/` und werden mit
+
+```bash
+./remote/sync-web.sh --dry-run   # zuerst: nur anzeigen
+./remote/sync-web.sh             # rsync/ssh, sofort live
+```
+
+per rsync/ssh nach `SYNC_SITES_ROOT/SYNC_SITE_DIR` (Default
+`/home/webadmin/websites/code.all-the.rest`) publiziert; im caddy-Container ist
+das `/srv/websites`. Der VHost `remote-code.all-the.rest` im Repo `../caddyfile`
+liest die beiden Dateien von dort. Der Sync ist sofort produktiv — Review vor
+dem Sync. Im Ziel duerfen nur `*.html` liegen (`--delete`-Guard), und es ist
+GNU-rsync noetig (`brew install rsync`; macOS-`rsync` ist openrsync). Die
+Host-`.env` wird vom Sync nicht beruehrt.
 
 ## Warum es kein `extra_hosts` gibt — und wo Dev-Server laufen
 
@@ -326,10 +341,13 @@ Budget — **zwei Stände, offener Widerspruch (2026-11-02)**:
 | Beleg | RAM | Swap | gesamt | cpus |
 |---|---|---|---|---|
 | Repo-Fallback `remote/docker-compose.yml` | 5120 MB (`5g`) | 4096 MB (`9g` gesamt) | 9216 MB | 3 |
-| `.env.example` | 5120 MB (`5g`) | 4096 MB (`9g` gesamt) | 9216 MB | 3 |
 | **Live-Container `code-dev`** | **7168 MB (`7g`)** | **5120 MB (`12g` gesamt)** | **12288 MB** | 3 |
 | `code-remote-dind` | 2048 MB (`2g`) | 2048 MB (`4g` gesamt) | 4096 MB | 2 |
 | `code-auth-remote` | unbegrenzt | — | — | — |
+
+`.env.example` fuehrt seit der Remote-only-Umstellung keine RAM-Werte mehr; die
+lokale `.env` enthaelt nur SSH-/Sync-Werte. Die Host-`.env` ist die einzige
+Env-Quelle des Stacks.
 
 `code-auth-remote` bleibt bewusst unbegrenzt — real 11 MB, und ein Deckel
 wuerde nur Aerger machen. Die `code-remote-dind`-Zeile ist seit dem
@@ -543,8 +561,8 @@ knapp wird — also erst, wenn es zu spät ist.
 
 > **Historie, keine aktuelle Anweisung:** Maßnahme 1 beschreibt den Stand vom
 > 2026-10-20 mit der damaligen Portainer-Paste-Vorlage. Der Compose-Default
-> lautet seit dem 2026-10-21 `MEMORY_LIMIT:-5g` / `MEMSWAP_LIMIT:-9g` und
-> `.env.example` nennt dieselben Werte. Der Live-Container läuft am 2026-11-02
+> lautet seit dem 2026-10-21 `MEMORY_LIMIT:-5g` / `MEMSWAP_LIMIT:-9g`. Der
+> Live-Container läuft am 2026-11-02
 > aber mit 7g/12g — **diese Drift ist offen** und nicht durch die alte
 > 16g-Maßnahme erklärt. Die heutige Env-Quelle ist ausschließlich
 > `/opt/stacks/dev-vm/.env`; es gibt keine Vorlage und keinen Paste mehr.
@@ -976,7 +994,7 @@ Caddyfile übernehmen und dort `./sync.sh` ausführen. Der Healthcheck in
 `Dockerfile` braucht dagegen einen Image-Neubau und ein Redeploy mit dem neuen
 `IMAGE`; ein Recreate ohne vorherigen `docker pull` eines alten Images ändert ihn nicht.
 
-## Abo-Modelle & Updates (nur remote)
+## Abo-Modelle & Updates
 
 Wichtig vorweg: **Modelle werden nicht installiert.** Der Modellkatalog kommt
 mit dem opencode-Binary (plus Provider-Anbindung) — fehlende Abo-Modelle

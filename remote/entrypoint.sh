@@ -275,7 +275,7 @@ if command -v codegraph >/dev/null 2>&1; then
   fi
 fi
 
-# opencode serve erzwingt Serverpasswort (wie Mac-Setup in run.sh).
+# opencode serve erzwingt Serverpasswort (Pflichtwert der Host-.env).
 # OPENCODE_PASSWORD ist der aktuelle Name; OPENCODE_SERVER_PASSWORD ist Legacy.
 if [ -z "${OPENCODE_PASSWORD:-${OPENCODE_SERVER_PASSWORD:-}}" ]; then
   echo "FEHLER: OPENCODE_PASSWORD (oder OPENCODE_SERVER_PASSWORD) fehlt (Host-.env)"; exit 1
