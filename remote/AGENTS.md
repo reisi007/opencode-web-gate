@@ -147,16 +147,17 @@ Siehe §14 — dort steht auch, warum dieser Pfad *nicht* unter
   (`opencode serve`). PID 1 killen = der Container stirbt = `restart:
   unless-stopped` = **die Sitzung ist weg**. Nichts darf hier den PID-1-Pfad
   ausloesen — **ausser dem RAM-Waechter** (siehe unten).
-- **Offene Drift, nicht still aufloesen (2026-11-02):** Der Repo-Default ist
-  `MEMORY_LIMIT=5g` / `MEMSWAP_LIMIT=9g` (Owner-Entscheidung 2026-10-21), der
-  Live-Container `code-dev` hat **7g/12g**. Keine der beiden Zahlen als
-  "aktuellen Sollstand" festschreiben und die Defaults nicht aendern; Stand und
-  Klaerungsbedarf: [`../agents.todo.md`](../agents.todo.md).
+- **Offene Drift, nicht still aufloesen:** Der Repo-Default ist
+  `MEMORY_LIMIT=5g` / `MEMSWAP_LIMIT=9g` (Owner-Entscheidung, Beleglage in
+  `README.md` → „RAM- und Swap-Limits"), der Live-Container `code-dev` hat
+  **7g/12g**. Keine der beiden Zahlen als "aktuellen Sollstand" festschreiben
+  und die Defaults nicht aendern; Stand und Klaerungsbedarf:
+  [`../agents.todo.md`](../agents.todo.md).
 - **Die RAM-Limits dieses Stacks summieren sich gegen einen Host, der zugleich
   Produktion faehrt.** Wer hier "nur ein bisschen mehr" sagt, muss die Summe
   gegenrechnen, nicht den einzelnen Container.
 
-### Der RAM-Waechter: Container-Trigger aktiv, Host-Eskalation per Default praktisch aus (2026-10-20, 2026-10-21)
+### Der RAM-Waechter: Container-Trigger aktiv, Host-Eskalation per Default praktisch aus
 
 Regeln fuer `remote/ram-watchdog.sh`:
 
@@ -201,24 +202,16 @@ Regeln fuer `remote/ram-watchdog.sh`:
   Container ohne Wächter weiter — das waere genau der Verlust, den die
   Eskalation verhindern soll.
 
-### Der RAM-Deckel wird an `anon` gemessen, nicht an `memory.current`
-
-- **`memory.current` hoch heisst nichts.** Es enthaelt den **reclaimbaren
-  File-Cache** — nach jedem Vite-, Playwright- oder `cargo`-Lauf nahe am Deckel,
-  ohne echtes Speicherproblem. OOM-relevant sind nur `anon` +
-  `slab_unreclaimable`.
-- **`memory.peak` ueber `memory.max` ist KEIN Alarm**, solange `anon` niedrig
-  war — `peak` zaehlt Cache mit. Ein OOM entsteht nur, wenn `anon` den Deckel
-  erreicht.
-- Die echte Frage ist: war `anon` am Limit? Messen so:
-  ```sh
-  CG=/sys/fs/cgroup/system.slice/docker-$(docker inspect -f '{{.Id}}' code-dev).scope
-  grep -E '^(anon|file|slab_unreclaimable) ' $CG/memory.stat
-  grep -E 'oom_kill' $CG/memory.events
-  ```
-- **Merksatz fuer Messungen: `vm.overcommit_memory` und `vm.swappiness` sind
-  zwei verschiedene Sysctls.** Bei RAM-Diagnosen immer das vorherige Kommando
-  mitlesen, sonst wird die naechste Massnahme auf einer Verwechslung gebaut.
+**Der RAM-Deckel wird an `anon` gemessen, nicht an `memory.current`:**
+`memory.current` hoch heisst nichts (reclaimbarer File-Cache, nach jedem
+Vite-/Playwright-/`cargo`-Lauf nahe am Deckel); OOM-relevant sind nur `anon` +
+`slab_unreclaimable`, und `memory.peak` ueber `memory.max` ist **kein** Alarm,
+solange `anon` niedrig war. **Vor jeder RAM-Diagnose MUSS `README.md` →
+„Der Deckel wird an `anon` gemessen" gelesen werden** (Messwerte, `memory.stat`-
+Kommandos). Bei jeder RAM-Diagnose auch das **vorherige Kommando samt
+vollständiger Ausgabe** mitlesen. `vm.overcommit_memory` und `vm.swappiness`
+sind verschiedene Sysctls — nicht aus einer isolierten Zeile verwechseln; siehe
+`README.md` → „Der Swap-Deckel greift".
 
 ### Env-Aenderungen: nur die Host-`.env`
 
@@ -231,20 +224,25 @@ Regeln fuer `remote/ram-watchdog.sh`:
 - **Host-`.env` nie aus dem Repo erzeugen.** Fehlt ein Key, wird er auf dem Host
   ergaenzt, nicht durch einen neuen Deploy-Lauf.
 
-### Akute OOM-Lage ohne Recreate entschaerfen
+### Historischer cgroup-Eingriff bei akuter OOM-Lage (nicht session-safe)
 
-`memory.max` ist im laufenden cgroup schreibbar:
+**Historischer 4-GiB-Befehl — keine Handlungsanweisung oder sichere
+Sofortmaßnahme:**
 
 ```sh
 CG=/sys/fs/cgroup/system.slice/docker-$(docker inspect -f '{{.Id}}' code-dev).scope
-echo 4294967296 > "$CG/memory.max"   # 4 GiB
+echo 4294967296 > "$CG/memory.max"   # 4 GiB; historisches Beispiel
 ```
 
-**Nur eine Bruecke:** bei jedem `docker restart` wendet Docker die
-`HostConfig`-Limits erneut an und ueberschreibt den Direktwert. Ein direkt
-geschriebenes `memory.max` gilt bis zum naechsten *Restart*, nicht bis zum
-naechsten *Recreate*. Die Compose-Datei ist der einzige Ort, der dauerhaft
-wirkt.
+Das 4-GiB-Beispiel hier und das 3-GiB-Beispiel in `README.md` → „Recreate ja,
+aber nicht um jeden Preis" sind **beide historisch**, keine aktuellen Defaults
+oder Empfehlung. Ein abgesenktes `memory.max` kann bei Speicherbedarf einen
+cgroup-OOM auslösen und `code-dev`-Prozesse einschließlich PID 1 beenden; eine
+laufende Sitzung ist **nicht** geschützt. Niemals als session-safe Live-Tuning
+darstellen oder ohne Betriebsentscheidung anwenden. Ein direkter cgroup-Wert
+gilt zudem nur bis zum nächsten Restart; dauerhaft wirkt nur die Compose-Datei.
+**Vor jeder RAM-Diagnose das unmittelbar vorherige Kommando samt vollständiger
+Ausgabe lesen** (§9); Messwerte allein entscheiden keine Änderung.
 
 ## 10. Autoupdate: SIGTERM an PID 1 ist der Mechanismus
 
@@ -482,28 +480,11 @@ und ist beim naechsten Recreate weg. Deshalb **drei** Stellen, nicht eine:
 ### Live-Hotfix ohne Neustart
 
 Wer im **laufenden** Container arbeitet, liegt nur im Writable-Layer und
-ueberlebt keinen Recreate:
-
-```sh
-docker exec code-dev bash -lc 'sudo python3 -m pip install \
-  --break-system-packages --no-cache-dir "huggingface_hub[cli]"'
-```
-
-**`hf auth login` interaktiv im `docker exec` haengt** — nicht verwenden.
-Nicht-interaktiv schreibt man den Token per stdin direkt in die Token-Datei
-(0600), damit er nie in der Prozessliste steht:
-
-```sh
-# lokal, Token nie in einer Prozessliste:
-printf '%s' "$HF_TOKEN" | ssh root@reisinger.pictures \
-  'docker exec -i code-dev bash -lc "umask 077 \
-     && cat > /home/dev/.cache/huggingface/token \
-     && chmod 600 /home/dev/.cache/huggingface/token"'
-ssh root@reisinger.pictures 'docker exec code-dev hf auth whoami'
-```
-
-CLI-Syntax in 2.x: `hf auth login` / `hf auth whoami` / `hf download`; das alte
-`huggingface-cli login` gibt es nicht mehr.
+ueberlebt keinen Recreate. **`hf auth login` interaktiv im `docker exec`
+haengt** — nicht verwenden; den Token nie in einer Prozessliste fuehren.
+**Vor einem Live-Hotfix MUSS [`HUGGING-FACE.md`](HUGGING-FACE.md) gelesen
+werden** (pip-Install im laufenden Container, Token per stdin in die
+0600-Datei, `hf auth whoami`; CLI-Syntax 2.x).
 
 Offene Punkte: `agents.todo.md`.
 

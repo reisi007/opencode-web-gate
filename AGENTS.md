@@ -4,7 +4,7 @@
 
 ## 1. Deploy: Compose aus dem Repo nach `/opt/stacks/dev-vm`
 
-Ein Stack auf `root@reisinger.pictures` (AlmaLinux 9, SELinux enforcing): `dev-vm` — `remote/docker-compose.yml` → `/opt/stacks/dev-vm/{compose.yaml,.env}`, Container `code-dev`, `code-remote-dind`, `code-auth-remote`.
+Ein Stack auf `root@reisinger.pictures` (AlmaLinux 9, SELinux enforcing): `dev-vm` — `remote/docker-compose.yml` → `/opt/stacks/dev-vm/{compose.yaml,.env}`, Container `code-dev`, `code-remote-dind`, `code-auth-remote`. **Vor jeder Deploy-, Env- oder Auth-Änderung MUSS `remote/AGENTS.md` gelesen werden** (§1 Deploy, §2 `AUTH_HASH`, §9 RAM/Env, §18 Mapping-Regel); Messwerte und Historie stehen in `remote/README.md`.
 
 - Transport: `rsync`/`ssh` über `remote/deploy.sh`. Nur die Compose-Datei geht auf einen zufälligen `.compose.candidate.*`-Pfad, wird dort mit `docker compose config -q` validiert und ersetzt `compose.yaml` atomar; bei fehlgeschlagenem `up` kommt die vorige Datei aus `.compose.previous.*` zurück. Die Host-`.env` wird nie übertragen oder ausgegeben.
 - Vor jedem echten Lauf `--dry-run`: Host-Dateien read-only prüfen, rsync simulieren, Compose nicht starten.
@@ -56,7 +56,7 @@ Erwartung: richtige Variablen und User, Hash-Form `$2a$1…`.
 
 ## 7. Offene RAM-Drift nicht per Doku entscheiden
 
-`remote/docker-compose.yml` hat die Defaults `MEMORY_LIMIT=5g` / `MEMSWAP_LIMIT=9g` (Owner-Entscheidung 2026-10-21). Der Live-Container `code-dev` hat **7g/12g**. Keine Seite still anpassen, die Defaults nicht ändern und keine der beiden Zahlen als "aktuellen Sollstand" dokumentieren. Offene Punkte: `agents.todo.md`.
+`remote/docker-compose.yml` hat die Defaults `MEMORY_LIMIT=5g` / `MEMSWAP_LIMIT=9g` (Owner-Entscheidung 2026-10-21). Der Live-Container `code-dev` hat **7g/12g**. Keine Seite still anpassen, die Defaults nicht ändern und keine der beiden Zahlen als "aktuellen Sollstand" dokumentieren. Vor jeder RAM-Aussage MUSS `remote/AGENTS.md` §9 gelesen werden (Messung an `anon`, Wächter-Regeln); Beleglage und Budgetrechnung: `remote/README.md` → „RAM- und Swap-Limits". Offene Punkte: `agents.todo.md`.
 
 ## Gates
 

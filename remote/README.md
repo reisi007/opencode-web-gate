@@ -676,20 +676,24 @@ cd /opt/stacks/dev-vm
 docker compose up -d --no-deps code-dev
 ```
 
-**Fuer einen laufenden RAM-Deckel geht es ohne Recreate.** `memory.max` ist im
-laufenden cgroup schreibbar, also laesst sich eine akute OOM-Lage sofort
-entschaerfen, ohne eine einzige Sitzung zu beenden (2026-09-29 so gemacht,
-waehrend zwei Sessions liefen):
+**Historisches 3-GiB-Beispiel (2026-09-29), keine sichere Live-Maßnahme:**
+Damals liefen zwei Sitzungen. `memory.max` ist in der laufenden cgroup schreibbar; das Beispiel belegt
+nicht, dass eine Sitzung dabei geschützt bleibt:
 
 ```sh
 CG=/sys/fs/cgroup/system.slice/docker-$(docker inspect -f '{{.Id}}' code-dev).scope
-echo 3221225472 > "$CG/memory.max"   # 3 GiB, gilt bis zum naechsten Recreate
+echo 3221225472 > "$CG/memory.max"   # 3 GiB; historisches Beispiel
 ```
 
-Das ist **kein Ersatz** fuer die Compose-Aenderung — beim naechsten Recreate
-(Watchtower, Stack-Deploy) ist der Wert wieder weg und es zaehlt nur, was in der
-Compose-Datei steht. Aber es ist die richtige Massnahme, wenn gerade jemand
-arbeitet.
+Das Absenken eines Live-cgroup-Limits kann bei entsprechendem Speicherbedarf
+einen cgroup-OOM auslösen und Prozesse einschließlich PID 1 beenden; eine
+laufende Sitzung ist **nicht** session-safe. Nicht als „ohne Recreate" oder
+verlustfreie Maßnahme darstellen und nicht ohne Betriebsentscheidung anwenden.
+Auch die frühere 4-GiB-Variante ist nur historisch dokumentiert
+([`AGENTS.md`](AGENTS.md) §9). Ein direkt geschriebener Wert gilt nur bis zum
+nächsten Restart; dauerhaft wirkt nur die Compose-Datei. Vor jeder
+RAM-Diagnose das unmittelbar vorherige Kommando samt vollständiger Ausgabe
+mitlesen ([`AGENTS.md`](AGENTS.md) §9).
 
 ## Aufräumen: `dind-image-gc.sh`
 
