@@ -261,7 +261,7 @@ unabhängigen Review und erfolgreicher Verifikation entfernt.
   **Host**-Druck (`MemAvailable` < 1000 MB, aus `/proc/meminfo`, das im
   Container die Host-Werte zeigt) → Eskalationsleiter: erst Speicherfresser-
   Kinder beenden (**nach anon sortiert** — Private_Dirty, nicht RSS; die
-  CodeGraph-Server haben 660 MB RSS bei nur 294 MB anon), die größten zuerst
+  MCP-Server haben 660 MB RSS bei nur 294 MB anon), die größten zuerst
   bis 300 MB Zielsumme, erst als letzte Maßnahme PID 1.
   **B3 nur, wenn code-dev auch schuld ist** (≥ 50 % des Host-Verbrauchs) —
   bei Fremddruck (dind, Portal-Stack) hilft ein Container-Neustart nichts und
@@ -306,7 +306,7 @@ unabhängigen Review und erfolgreicher Verifikation entfernt.
 - [x] **Zwei eigene Testläufe haben die laufende Instanz beschädigt
   (2026-10-20) — beides behoben, aber der Schaden ist dokumentationspflichtig.**
   **Vorfall 1:** beim Verifizieren der Wächter-Stufe B2 habe ich im Test das
-  Kind-Matching **nicht** neutralisiert. Ergebnis: alle 4 CodeGraph-Server und
+  Kind-Matching **nicht** neutralisiert. Ergebnis: alle 4 MCP-Server und
   alle 4 Bridges im Container wurden beendet. **Vorfall 2:** ein späterer
   Testlauf sollte PID 1 durch eine Dummy-PID ersetzen; das `sed`-Muster griff
   aber nicht (Einrückung), der Wächter fand das **echte** PID 1 und schickte
@@ -315,9 +315,9 @@ unabhängigen Review und erfolgreicher Verifikation entfernt.
   Produktions-Container** — das war der Fehler.
   **Schaden und Reparatur:** opencode selbst wurde neu gestartet (nur der
   Serverprozess, die Session-Daten in den Volumes `opencode-data/-config/-state`
-  sind unbeschädigt). Durch den Neustart hat opencode die **4 CodeGraph-
-  MCP-Server neu gespawnt** — der Schaden aus Vorfall 1 ist damit **behoben**
-  (9 codegraph-Prozesse, 0 Zombies, geprüft 16:58). Vorfall 2 hat die gerade
+  sind unbeschädigt). Durch den Neustart hat opencode die **4 MCP-
+  Server neu gespawnt** — der Schaden aus Vorfall 1 ist damit **behoben**
+  (9 MCP-Prozesse, 0 Zombies, geprüft 16:58). Vorfall 2 hat die gerade
   laufende Agent-Arbeit im Container beendet (die `gh`-Aufrufe waren danach
   weg).
   **Regel, jetzt im Repo verankert:** **Trigger-Tests laufen ausschließlich in
@@ -340,15 +340,15 @@ unabhängigen Review und erfolgreicher Verifikation entfernt.
   opencode sie reappen kann. Kein Cleanup im Entrypoint hilft (sie entstehen
   im PID-Namespace des Wirts, nicht im des Containers).
 
-- [ ] **CodeGraph: gemessen, aber nicht zu ersetzen (2026-10-20).** Antwort
+- [ ] **MCP-Server: gemessen, aber nicht zu ersetzen (2026-10-20).** Antwort
   auf die Frage, ob man es weglassen soll: **nein.** Live gemessen
-  (`smaps_rollup`): CodeGraph gesamt 660 MB RSS, davon aber nur **294 MB anon**
+  (`smaps_rollup`): MCP-Server gesamt 660 MB RSS, davon aber nur **294 MB anon**
   (Rest = mmap'd SQLite-Index + Node-Binary = reclaimbarer Page-Cache);
   `opencode serve` selbst ist mit **426 MB anon** der größere Posten. Pro
-  gleichzeitiger Session kostet CodeGraph ~74 MB anon (bei 7 Sessions ~515 MB).
-  Die CLI-Alternative ist **schlechter**: `codegraph explore` per CLI peakt bei
+  gleichzeitiger Session kostet ein MCP-Server ~74 MB anon (bei 7 Sessions ~515 MB).
+  Die CLI-Alternative ist **schlechter**: ein CLI-Aufruf peakt bei
   **276 MB** pro Aufruf (1,2 s), ein kompletter MCP-Server kostet dauerhaft
-  164 MB. Und `codegraph serve` **ohne** `--mcp` startet **keinen**
+  164 MB. Und der Serverprozess **ohne** `--mcp` startet **keinen**
   HTTP-Server (nur stdio) — ein geteilter Daemon für alle Sessions gibt es in
   v1.6.2 nicht. Offen bleibt nur die **Session-Hygiene**: 7 gleichzeitige
   Sessions sind der eigentliche Multiplikator.

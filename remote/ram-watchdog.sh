@@ -214,7 +214,7 @@ read_cgroup_file() {
 }
 
 # anon-Anteil eines Prozesses in kB (Private_Dirty aus smaps_rollup).
-# Wichtig: nach ANON sortieren, nicht nach RSS. Die CodeGraph-Server haben
+# Wichtig: nach ANON sortieren, nicht nach RSS. Die MCP-Server haben
 # 660 MB RSS bei nur 294 MB anon — der Rest ist mmap'd SQLite-Index und
 # Node-Binary, also reclaimbarer Page-Cache. Nach RSS zu sortieren wuerde
 # genau die falschen Prozesse treffen und den echten Verbraucher (PID 1)

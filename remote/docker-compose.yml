@@ -235,7 +235,7 @@ services:
     #   2. vm.swappiness 10 -> 60 auf dem Host: der Swap wird auch benutzt.
     #   3. ram-watchdog.sh misst jetzt den HOST (MemAvailable) und nicht mehr
     #      den cgroup-Deckel: bei Host-Druck werden zuerst die
-    #      Speicherfresser-Kinder beendet (CodeGraph-MCP-Server, Dev-Server,
+    #      Speicherfresser-Kinder beendet (MCP-Server, Dev-Server,
     #      Builds) und erst als LETZTE Massnahme opencode/PID 1 — Session weg,
     #      Host lebt. Das gilt nur, wenn der Host-Trigger anschlaegt
     #      (MemAvailable UNTER der Schwelle) — per Default kommt das praktisch

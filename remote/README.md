@@ -430,7 +430,7 @@ neu, die Sitzung ist weg. Ein Tag im Log:
 
 3× rustc, aber 5× PID 1. Deshalb war es von aussen **nicht regelmaessig** —
 es hing nur daran, OB zur Zeit gerade Rust kompiliert wurde. Idle liegt
-`code-dev` bei ~700 MB (opencode 320 + codegraph-node ~350 + tailscaled 42 +
+`code-dev` bei ~700 MB (opencode 320 + MCP-Server ~350 + tailscaled 42 +
 Rest).
 
 **Und 3 GB hat es nicht geschafft — aber `memory.current` hat es verschleiert.**
@@ -582,8 +582,8 @@ Der neue Wächter hat **zwei Trigger**:
   `RAM_WATCHDOG_HOST_AVAILABLE_MB` **schärft den Trigger** nur, er ist keine
   Voraussetzung dafür (etwa als Zeile in `/opt/stacks/dev-vm/.env`). Reaktion, wenn der
   Trigger scharf ist:
-  Eskalationsleiter — erst die **Speicherfresser-Kinder** beenden (CodeGraph-
-  MCP-Server, Dev-Server, Builds), sortiert nach **anon** (Private_Dirty), die
+  Eskalationsleiter — erst die **Speicherfresser-Kinder** beenden (MCP-Server,
+  Dev-Server, Builds), sortiert nach **anon** (Private_Dirty), die
   größten zuerst, bis die Zielsumme (`RAM_WATCHDOG_CHILD_RSS_MB` = 300 MB)
   erreicht ist; erst als **letzte** Maßnahme PID 1. „Host soll immer leben,
   notfalls der Container."
@@ -638,30 +638,30 @@ weiterhin am Leben.
 
 **Was dabei kaputtging (und im Repo dokumentiert ist):** der erste Testlauf
 fand im **Produktions-**Container statt, weil das Kind-Matching dort nicht
-neutralisiert war — die 4 realen CodeGraph-Server wurden beendet, und ein
+neutralisiert war — die 4 realen MCP-Server wurden beendet, und ein
 zweiter Testlauf schickte ein SIGTERM an das echte PID 1 (der Container startete
 neu). **Lehre: Trigger-Tests laufen ausschließlich in einem Wegwerf-Container,
 niemals gegen die laufende Instanz.** Siehe `agents.todo.md`.
 
-#### Was CodeGraph wirklich kostet
+#### Was die MCP-Server wirklich kosten
 
 Live am 2026-10-20 gemessen (`smaps_rollup`, nicht `ps`):
 
 | | RSS | davon **anon** |
 |---|---|---|
 | `opencode serve` (PID 1) | 566 MB | **426 MB** |
-| 4 × CodeGraph-MCP-Server | 440 MB | 230 MB |
-| 4 × CodeGraph-Bridge | 220 MB | 64 MB |
-| **CodeGraph gesamt** | **660 MB** | **294 MB** |
+| 4 × MCP-Server | 440 MB | 230 MB |
+| 4 × MCP-Bridge | 220 MB | 64 MB |
+| **MCP-Server gesamt** | **660 MB** | **294 MB** |
 
 Der Rest der 660 MB ist **mmap'd SQLite-Index + Node-Binary** — reclaimbarer
 Page-Cache, den der Kernel unter Druck fallen lässt. **opencode selbst ist mit
-426 MB anon der größere Posten.** Pro gleichzeitiger Session kostet CodeGraph
+426 MB anon der größere Posten.** Pro gleichzeitiger Session kostet ein MCP-Server
 ~74 MB anon; bei 7 offenen Sessions sind das ~515 MB.
 
 Es gibt **kein** Deinstallieren-Empfehlung: die CLI-Alternative ist schlechter
-(`codegraph explore` per CLI: **276 MB Peak-RSS pro Aufruf**, 1,2 s — ein
-kompletter MCP-Server kostet dauerhaft 164 MB), und `codegraph serve` ohne
+(ein CLI-Aufruf: **276 MB Peak-RSS pro Aufruf**, 1,2 s — ein
+kompletter MCP-Server kostet dauerhaft 164 MB), und der Serverprozess ohne
 `--mcp` startet **keinen** HTTP-Server (nur stdio) — ein geteilter Daemon für
 alle Sessions existiert in v1.6.2 nicht.
 

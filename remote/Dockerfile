@@ -171,7 +171,7 @@ RUN chmod +x /usr/local/bin/entrypoint.sh
 #      100 MB, praktisch aus). Host-Swap wird nur protokolliert und loest
 #      nichts aus. Wenn B scharfgestellt ist und die MemAvailable-Schwelle
 #      unterschritten wird, erst die Speicherfresser-Kinder beenden
-#      (CodeGraph-MCP-Server, Dev-Server, Builds — die groessten zuerst), erst
+#      (MCP-Server, Dev-Server, Builds — die groessten zuerst), erst
 #      als LETZTE Stufe opencode/PID 1. "Host soll immer leben, notfalls der
 #      Container."
 #
