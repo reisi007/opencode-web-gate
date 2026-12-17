@@ -155,12 +155,6 @@ STARTUP_WAIT_S="${RAM_WATCHDOG_STARTUP_WAIT_S:-30}"
 # drin: ueber npm installierte Dev-Server (vite/next) laufen als `node`,
 # nicht als `vite`/`next` — sonst wuerde ein `pnpm dev` nie erfasst.
 CHILD_EXE_MATCH="rustc cargo vite next nuxt webpack esbuild tsc javac mvn gradle bun deno node"
-# cmdline-Marker fuer die CodeGraph-MCP-Server: das Executable ist `node`,
-# der Pfad und das Flag verraten es. Am 2026-10-20 waren das 4 Server mit
-# 90–126 MB RSS plus 4 Bridges mit 53 MB, zusammen ~650 MB RSS / 294 MB anon.
-CHILD_CMD_PATH="/opt/codegraph/"
-CHILD_CMD_FLAG="--liftoff-only"
-
 log() { echo "[ram-watchdog] $(date -u '+%H:%M:%S') $*"; }
 
 find_opencode_pid() {
@@ -257,14 +251,7 @@ collect_children() {
     if [[ " $CHILD_EXE_MATCH " == *" $exe "* ]]; then
       anon=$(read_proc_anon_kb "$pid")
       echo "$pid|${anon:-0}|${rss:-0}|$exe|${cmd:0:60}"
-      continue
     fi
-    case "$cmd" in
-      *"$CHILD_CMD_PATH"*) anon=$(read_proc_anon_kb "$pid")
-                         echo "$pid|${anon:-0}|${rss:-0}|$exe|${cmd:0:60}" ;;
-      *"$CHILD_CMD_FLAG"*) anon=$(read_proc_anon_kb "$pid")
-                         echo "$pid|${anon:-0}|${rss:-0}|$exe|${cmd:0:60}" ;;
-    esac
   done
 }
 

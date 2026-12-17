@@ -263,18 +263,6 @@ print("yes" if d.get("BackendState") in ("NeedsLogin", "NoState") else "no")
 
 start_tailscale
 
-# CodeGraph-MCP automatisch verdrahten (nur opencode, global) — einmalig,
-# danach Skip (Config liegt im Volume). Blockiert den Start nie.
-if command -v codegraph >/dev/null 2>&1; then
-  if grep -q codegraph "$HOME/.config/opencode/opencode.jsonc" 2>/dev/null; then
-    echo "codegraph MCP: bereits verdrahtet"
-  elif codegraph install --target opencode --location global --yes >/tmp/codegraph-install.log 2>&1; then
-    echo "codegraph MCP: opencode verdrahtet"
-  else
-    echo "WARN: codegraph install fehlgeschlagen (s. /tmp/codegraph-install.log) — Start geht weiter"
-  fi
-fi
-
 # opencode serve erzwingt Serverpasswort (Pflichtwert der Host-.env).
 # OPENCODE_PASSWORD ist der aktuelle Name; OPENCODE_SERVER_PASSWORD ist Legacy.
 if [ -z "${OPENCODE_PASSWORD:-${OPENCODE_SERVER_PASSWORD:-}}" ]; then

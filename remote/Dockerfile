@@ -77,12 +77,6 @@ RUN echo "opencode cachebust: $OPENCODE_CACHEBUST" \
  && ln -sf /usr/local/bin/opencode /usr/local/bin/opencode2 \
  && opencode --version
 
-# CodeGraph CLI (systemweit; Agent-Wiring NICHT hier — `codegraph install`
-# ist interaktiv und wird pro Projekt von Hand gemacht, nur fuer opencode).
-RUN curl -fsSL https://raw.githubusercontent.com/colbymchenry/codegraph/main/install.sh \
-      | CODEGRAPH_INSTALL_DIR=/opt/codegraph CODEGRAPH_BIN_DIR=/usr/local/bin sh \
- && codegraph --version
-
 # Python + uv + markitdown (Office/PDF -> Markdown fuer LLMs).
 # pipx mit globalem Home, damit alle User die Binaries sehen.
 RUN apt-get update && apt-get install -y --no-install-recommends \

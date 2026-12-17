@@ -2,7 +2,7 @@
 
 * Image `opencode-web-dev-baseline` (`Dockerfile` hier): Debian bookworm-slim +
   Node 26.x + pnpm + PHP 8.5 (Sury) + Composer v2 + `gh` + Docker-CLI + **opencode** (v2)
-  + CodeGraph-CLI + Python/uv/markitdown + nano.
+  + Python/uv/markitdown + nano.
   Versionen floaten: Daily-CI holt jeweils latest (opencode-Layer per Build-ARG
   gezielt ohne Cache, damit mehrmals taegliche V2-Releases wirklich landen).
 * Stack `dev-vm` (`docker-compose.yml` hier, Host
@@ -1183,12 +1183,4 @@ Ein Boot-Check existiert bisher nicht. Details: `AGENTS.md` §14.
 | opencode-Daten (Auth, Sessions) | `/home/dev/.local/share/opencode` | `opencode-data` |
 | opencode-State | `/home/dev/.local/state/opencode` | `opencode-state` |
 
-## CodeGraph pro Projekt (optional)
 
-CLI ist im Image. Einmalig je Projekt, im Projekt-Terminal (interaktiv,
-nur fuer opencode auswaehlen):
-
-```bash
-codegraph init      # Index anlegen (.codegraph/)
-codegraph install   # Agent-Wiring — nur opencode
-```
