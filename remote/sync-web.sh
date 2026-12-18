@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# sync-web.sh — statische Login-/Offline-Seiten (remote/web) via rsync/ssh auf den VPS.
+# sync-web.sh — statische Offline-Seite (remote/web) via rsync/ssh auf den VPS.
 #
 # Ziel ist /srv/websites/code.all-the.rest (im caddy-Container als /srv/websites
-# gemountet). Der VHost remote-code.all-the.rest liest daraus /login.html und
-# /tunnel-down.html. Der Publish ist sofort live — Review vor dem Sync.
+# gemountet). Der VHost remote-code.all-the.rest liest daraus nur noch
+# /tunnel-down.html (handle_errors); eine Login-Seite gibt es nicht mehr.
+# Der Publish ist sofort live — Review vor dem Sync.
 #
 # Aufruf (aus dem Repo-Root oder von ueberall):
 #   ./remote/sync-web.sh              echter Deploy

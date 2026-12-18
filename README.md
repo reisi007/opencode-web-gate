@@ -1,10 +1,11 @@
 # opencode-web-gate
 
 OpenCode 2 im Browser über **einen** Zugang: `https://remote-code.all-the.rest`.
-OpenCode läuft im VPS-Container `code-dev` (Stack `dev-vm`); Caddy prüft den
-Cookie vor dem Proxy (`forward_auth` → `code-auth-remote`) und reicht den
-Request an `code-dev:8080` weiter. Statt eines Browser-Popups gibt es eine
-statische Login-Seite.
+OpenCode läuft im VPS-Container `code-dev` (Stack `dev-vm`); Caddy prüft vor
+dem Proxy per `forward_auth` beim Authentik-Outpost — im Browser die Authentik-
+Session, in der PWA/Android-App das langlebige Authentik-App-Passwort per Basic —
+und reicht den Request an `code-dev:8080` weiter. Eine Passwort-Login-Seite im
+Stack gibt es nicht mehr.
 
 ## Struktur
 
@@ -13,7 +14,7 @@ statische Login-Seite.
 remote/               VPS-Runtime: Dockerfile, Compose, Caddyfile-Fragment
 remote/deploy.sh      Compose nach /opt/stacks/dev-vm/compose.yaml pushen
 remote/sync-web.sh    Login-Seiten nach /srv/websites/code.all-the.rest pushen
-remote/web/           Quelle für login.html + tunnel-down.html
+remote/web/           Quelle für tunnel-down.html
 ```
 
 Produktion ist `root@reisinger.pictures` (AlmaLinux 9, SELinux enforcing).
@@ -53,7 +54,7 @@ Live-Container `code-dev` läuft aber mit **7g/12g**. Der Widerspruch ist
 nicht still durch einen Deploy entschieden wird. Stand:
 [`agents.todo.md`](agents.todo.md).
 
-## Login-Seiten aktualisieren
+## Offline-Seite aktualisieren
 
 ```bash
 ./remote/sync-web.sh --dry-run   # zuerst: nur anzeigen
@@ -74,24 +75,16 @@ openrsync) und bricht vor `--delete` ab, wenn im Ziel etwas liegt, das nicht
 
 ```bash
 openssl rand -base64 24                                  # → OPENCODE_PASSWORD (Host-.env)
-openssl rand -hex 32                                     # → AUTH_SECRET (Host-.env)
-docker run --rm caddy:2 caddy hash-password --plaintext 'PASSWORT'  # → AUTH_HASH
 printf 'opencode:%s' "$OPENCODE_PASSWORD" | base64      # → __OPENCODE_BASIC__
-printf '%s:%s' "$AUTH_USER" "$LOGIN_PASSWORT" | base64  # → __EDGE_BASIC__
 ```
 
-- `AUTH_USER` / `AUTH_HASH` / `AUTH_SECRET` / `SESSION_TTL` gehören in die
-  Host-`.env` des Sidecars `code-auth-remote`. `AUTH_HASH` ist bcrypt oder
-  PBKDF2; neue Werte einfach quoten: `AUTH_HASH='$2a$14$…'` (Compose
-  interpoliert sonst die `$`-Zeichen). Vor dem Deploy den effektiven Wert
-  prüfen; Deploy-Skripte ändern die Host-`.env` nie.
 - `OPENCODE_PASSWORD` ist das Serverpasswort in `code-dev`; Caddy injiziert es
-  per `header_up Authorization` upstream — der Browser sieht es nie.
-- `__EDGE_BASIC__` (Caddyfile, Edge-Kennung = Login-Kennung) und
-  `__OPENCODE_BASIC__` (Upstream-Kennung = `opencode:<OPENCODE_PASSWORD>`) sind
-  absichtlich **verschieden** und rotieren getrennt. Es gibt nur **einen**
-  VHost zu pflegen. Ein 401 auf `/api/login` ist ein `AUTH_HASH`-Problem, ein
-  401 auf `/api/info` ein Basic-Problem.
+  per `header_up Authorization` upstream — der Client sieht es nie.
+- Die Client-Kennung liegt in Authentik: Browser-Session oder App-Passwort per
+  Basic. `/api/*` wird dafür über `forward_auth` beim Outpost geprüft
+  (`@api_auth`). Eine statische Edge-Kennung gibt es nicht mehr.
+- Es gibt nur **einen** VHost zu pflegen; die Vorlage liegt in
+  `remote/Caddyfile.fragment`.
 - `CORS_ORIGIN` ist kein Passwort, sondern optionale PWA-Konfiguration
   (`ocweb.all-the.rest`) in der Host-`.env`.
 
@@ -104,6 +97,6 @@ Hintergrund und Migrationsstand:
 Der Mac-SSH-Tunnel (Stack `opencode-tunnel`, `setup.sh`, `local/` mit
 `start-tunnel.command`, LaunchAgent und Tunnel-Runtime) ist außer Betrieb und
 aus dem Repo entfernt. `code.all-the.rest` ist kein Zugangsweg mehr; das
-Verzeichnis bleibt nur als Quelle der statischen Login-Seiten für den
+Verzeichnis bleibt nur noch als Quelle von `tunnel-down.html` für den
 `remote-code`-VHost bestehen. Historische Plan- und Todo-Dokumente bleiben
 unverändert als History.

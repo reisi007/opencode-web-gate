@@ -193,13 +193,13 @@ fi
 # etwas lauscht — ohne Port-Publishing, ohne /dev/net/tun, ohne NET_ADMIN.
 #
 # Das ist ein ZUSATZ-Weg, kein Ersatz: der oeffentliche Weg (Caddy ->
-# forward_auth -> code-auth-remote -> code-dev:8080) bleibt unberuehrt. Ueber
-# den Tailnet-Weg ist Caddy nicht beteiligt, die Cookie-Kette gilt also nur fuer
-# remote-code.<domain>. Warum forward_auth NICHT abgeschaltet wird, steht in
-# TAILSCALE-PLAN.md Abschnitt 6.
+# forward_auth -> Authentik-Outpost -> code-dev:8080) bleibt unberuehrt. Ueber
+# den Tailnet-Weg ist Caddy nicht beteiligt, die Authentik-Gate gilt also nur
+# fuer remote-code.<domain>. Warum forward_auth NICHT abgeschaltet wird, steht
+# in TAILSCALE-PLAN.md Abschnitt 6.
 #
-# dind und code-auth-remote haengen an anderen Netzraeumen und sind deshalb vom
-# Tailnet aus NICHT erreichbar (AGENTS.md §7). Wer eine DB im DinD braucht,
+# dind haengt in einem anderen Netzraum und ist deshalb vom Tailnet aus NICHT
+# erreichbar (AGENTS.md §7). Wer eine DB im DinD braucht,
 # braucht einen Forwarder IN diesem Container.
 #
 # Grundsatz: Tailscale ist additiv. Fehlt der Key, ist das Netz kaputt, oder

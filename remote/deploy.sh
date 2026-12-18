@@ -108,7 +108,7 @@ CLEANUP
   fi
 }
 
-echo "Hinweis: Vor dem Deploy den effektiven AUTH_HASH in ${REMOTE_ENV} pruefen (er muss zum laufenden Auth-Container passen); dieses Skript liest und aendert die Host-.env nicht." >&2
+echo "Hinweis: Der Zugang laeuft ueber den Authentik-Outpost; die Host-.env ${REMOTE_ENV} enthaelt keine Auth-Hash-Werte mehr. Dieses Skript liest und aendert die Host-.env nicht." >&2
 echo "Deploy ${COMPOSE_FILE} -> ${DEPLOY_TARGET}:${REMOTE_CANDIDATE} ..."
 if ! "$RSYNC_BIN" "${RSYNC_OPTS[@]}" "$COMPOSE_FILE" "${DEPLOY_TARGET}:${REMOTE_CANDIDATE}"; then
   if [[ "$DRY_RUN" -eq 0 ]]; then

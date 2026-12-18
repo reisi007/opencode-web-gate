@@ -7,7 +7,7 @@
   gezielt ohne Cache, damit mehrmals taegliche V2-Releases wirklich landen).
 * Stack `dev-vm` (`docker-compose.yml` hier, Host
   `/opt/stacks/dev-vm/compose.yaml`): `code-dev` + isolierter
-  `dind`-Daemon + eigener `code-auth-remote`. Nur Netz `code-remote` — kein `webnet`,
+  `dind`-Daemon. Nur Netz `code-remote` — kein `webnet`,
   daher keine Prod-Container per Name erreichbar, Internet via NAT ok.
   `code-dev` ist standardmäßig auf 3 CPU-Kerne, **5 GB RAM plus 4 GB Swap**
   begrenzt; über `CPU_CORES`, `MEMORY_LIMIT` und `MEMSWAP_LIMIT` in der
@@ -33,14 +33,12 @@
   Siehe *Warum es kein `extra_hosts` gibt* und *`dind` ist rootless*.
   Secrets stehen **nur** in der Host-`.env` `/opt/stacks/dev-vm/.env`
   (`root:root 0600`, nicht im Repo). Schlüssel (nur Namen): `AUTH_USER`,
-  `AUTH_HASH`, `AUTH_SECRET`, `SESSION_TTL`, `OPENCODE_PASSWORD`,
-  `CORS_ORIGIN`, `HF_TOKEN`, `IMAGE`, `CPU_CORES`, `MEMORY_LIMIT`,
+  `OPENCODE_PASSWORD`, `CORS_ORIGIN`, `HF_TOKEN`, `IMAGE`, `CPU_CORES`, `MEMORY_LIMIT`,
   `MEMSWAP_LIMIT`, `DIND_CPU_CORES`, `TS_AUTHKEY`, `TS_TAILSCALE_HOSTNAME`,
   `OPENCODE_AUTOUPDATE`, `OPENCODE_UPDATE_INTERVAL`, `OPENCODE_UPDATE_HOURS`,
   `OPENCODE_UPDATE_RESTART`, `RAM_WATCHDOG_*`. Nichts davon wird aus dem Repo
   auf den Host übertragen.
-  `AUTH_HASH` muss bcrypt oder PBKDF2 sein; ein Klartext-Fallback wird absichtlich
-  nicht akzeptiert.
+  Es gibt keinen Passwort-Hash im Stack mehr; die Kennungen liegen in Authentik.
 * `gh auth` + SSH-Keys liegen in Named Volumes (`gh-config`, `gh-ssh`) und
   ueberleben Image-Upgrades. Einmalig: `docker exec -it code-dev gh auth login`.
   Die **Projekte** liegen seit 2026-09-29 *nicht* mehr in einem Named Volume,
@@ -80,16 +78,17 @@
      `caddy`-Service + beide als `external: true` deklarieren, Stack redeployen.
    * Block aus `remote/Caddyfile.fragment` in `Caddyfile` uebernehmen,
      DNS `remote-code.example.com` A-Record auf VPS, dort `./sync.sh`.
-5. Test: `https://remote-code.example.com/login.html` → Login → OpenCode.
+5. Test: `https://remote-code.example.com/` → Authentik-Login → OpenCode;
+   PWA/Android: `/api/info` mit App-Passwort per Basic → 200.
    In OpenCode-Terminal: `gh auth login` (einmalig), dann
    `gh repo clone owner/repo` nach `/projects`, arbeiten, loeschen via `rm -rf`.
 
 Hintergrund und Migrationsstand:
 [`strato-vps#1`](https://github.com/reisi007/strato-vps/issues/1).
 
-## Statische Login-Seiten
+## Statische Offline-Seite
 
-`login.html` und `tunnel-down.html` liegen in `remote/web/` und werden mit
+Nur noch `tunnel-down.html` liegt in `remote/web/` und wird mit
 
 ```bash
 ./remote/sync-web.sh --dry-run   # zuerst: nur anzeigen
@@ -99,8 +98,8 @@ Hintergrund und Migrationsstand:
 per rsync/ssh nach `SYNC_SITES_ROOT/SYNC_SITE_DIR` (Default
 `/home/webadmin/websites/code.all-the.rest`) publiziert; im caddy-Container ist
 das `/srv/websites`. Der VHost `remote-code.all-the.rest` im Repo `../caddyfile`
-liest die beiden Dateien von dort. Der Sync ist sofort produktiv — Review vor
-dem Sync. Im Ziel duerfen nur `*.html` liegen (`--delete`-Guard), und es ist
+liest die Datei von dort (nur noch für `handle_errors`). Der Sync ist sofort
+produktiv — Review vor dem Sync. Im Ziel duerfen nur `*.html` liegen (`--delete`-Guard), und es ist
 GNU-rsync noetig (`brew install rsync`; macOS-`rsync` ist openrsync). Die
 Host-`.env` wird vom Sync nicht beruehrt.
 
@@ -343,14 +342,13 @@ Budget — **zwei Stände, offener Widerspruch (2026-11-02)**:
 | Repo-Fallback `remote/docker-compose.yml` | 5120 MB (`5g`) | 4096 MB (`9g` gesamt) | 9216 MB | 3 |
 | **Live-Container `code-dev`** | **7168 MB (`7g`)** | **5120 MB (`12g` gesamt)** | **12288 MB** | 3 |
 | `code-remote-dind` | 2048 MB (`2g`) | 2048 MB (`4g` gesamt) | 4096 MB | 2 |
-| `code-auth-remote` | unbegrenzt | — | — | — |
+| ~~`code-auth-remote`~~ | entfallen | — | — | — |
 
 `.env.example` fuehrt seit der Remote-only-Umstellung keine RAM-Werte mehr; die
 lokale `.env` enthaelt nur SSH-/Sync-Werte. Die Host-`.env` ist die einzige
 Env-Quelle des Stacks.
 
-`code-auth-remote` bleibt bewusst unbegrenzt — real 11 MB, und ein Deckel
-wuerde nur Aerger machen. Die `code-remote-dind`-Zeile ist seit dem
+Der frühere Sidecar `code-auth-remote` ist entfernt. Die `code-remote-dind`-Zeile ist seit dem
 **2026-11-05** aktuell (Issue #2); vorher waren es 1g/2g. Die inneren
 Container haben keinen eigenen Deckel — der aeussere 2g/4g-Deckel gilt fuer
 alle, siehe *Keine inneren cgroups*.
@@ -885,12 +883,13 @@ Stops — nicht ohne bewusste Entscheidung.
 
 ## Verbindung, WebSockets und Healthcheck
 
-Die Custom-Auth bleibt der einzige öffentliche Eingang: `code-dev` hat keine
-veröffentlichten Docker-Ports; der Browser erreicht den VPS nur über Caddy.
+Der Authentik-Outpost bleibt der einzige öffentliche Eingang: `code-dev` hat
+keine veröffentlichten Docker-Ports; der Client erreicht den VPS nur über Caddy.
 Caddys `forward_auth` macht pro Request einen kurzen GET auf
-`code-auth-remote:/check` und proxyt danach den eigentlichen Request. Das ist
-auch für WebSocket-Upgrades gedacht — der Auth-Request ist kein dauerhafter
-zweiter Stream.
+`authentik:9000/outpost.goauthentik.io/auth/caddy` (Browser-Session-Cookie oder
+Basic-App-Passwort) und proxyt danach den eigentlichen Request — bei `/api/*`
+auch für den PWA/Android-Pfad. Das ist auch für WebSocket-Upgrades gedacht —
+der Auth-Request ist kein dauerhafter zweiter Stream.
 
 HTTP/2 zwischen Browser und Caddy ist normal. Für den Upstream zu OpenCode wird
 im `Caddyfile.fragment` bewusst HTTP/1.1 verwendet: OpenCode antwortet mit
@@ -917,7 +916,7 @@ beendeten PTY-WebSocket erneut.
 ```bash
 # Alle beteiligten Container und ihre Health-Status
 # (Caddy-Containername ggf. anpassen)
-docker ps --format '{{.Names}}\t{{.Status}}' | grep -E 'code-dev|code-auth-remote|caddy'
+docker ps --format '{{.Names}}\t{{.Status}}' | grep -E 'code-dev|caddy'
 
 # Status, Neustarts und OOM-Kill getrennt betrachten
 docker inspect code-dev --format \
