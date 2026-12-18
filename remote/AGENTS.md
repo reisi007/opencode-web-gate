@@ -28,12 +28,12 @@ allein aendert auf dem VPS **nichts**.
   `dev-vm_gh-ssh`, `dev-vm_opencode-data/-config/-state`,
   `dev-vm_tailscale-state`). Nicht umbenennen. `dev-vm_code-remote-projects`
   bleibt als historischer Volume-Name in der Namespace-Inventarliste erhalten.
-- **Env-Schluessel** (nur Namen): `AUTH_USER`, `AUTH_HASH`, `AUTH_SECRET`,
-  `SESSION_TTL`, `OPENCODE_PASSWORD`, `CORS_ORIGIN`, `HF_TOKEN`, `IMAGE`,
-  `CPU_CORES`, `MEMORY_LIMIT`, `MEMSWAP_LIMIT`, `DIND_CPU_CORES`,
-  `TS_AUTHKEY`, `TS_TAILSCALE_HOSTNAME`, `OPENCODE_AUTOUPDATE`,
-  `OPENCODE_UPDATE_INTERVAL`, `OPENCODE_UPDATE_HOURS`, `OPENCODE_UPDATE_RESTART`,
-  `RAM_WATCHDOG_*`. Dind-RAM (2g/4g) steht fest in der Compose-Datei, kein Env.
+- **Env-Schluessel** (nur Namen): `OPENCODE_PASSWORD`, `CORS_ORIGIN`,
+  `HF_TOKEN`, `IMAGE`, `CPU_CORES`, `MEMORY_LIMIT`, `MEMSWAP_LIMIT`,
+  `DIND_CPU_CORES`, `TS_AUTHKEY`, `TS_TAILSCALE_HOSTNAME`,
+  `OPENCODE_AUTOUPDATE`, `OPENCODE_UPDATE_INTERVAL`, `OPENCODE_UPDATE_HOURS`,
+  `OPENCODE_UPDATE_RESTART`, `RAM_WATCHDOG_*`. Dind-RAM (2g/4g) steht fest in
+  der Compose-Datei, kein Env.
 - **Kein Portainer mehr:** kein UI-Editor, kein Stack-Env-Paste, kein
   DB-Patch. Migrationsstand:
   [`strato-vps#1`](https://github.com/reisi007/strato-vps/issues/1).
@@ -51,24 +51,15 @@ docker compose up -d --no-deps code-dev
 Das ist ein gezielter Eingriff, kein Ersatz fuer den normalen Deploy. Ein
 Recreate beendet laufende Sessions im Container — vorher ankuendigen.
 
-## 2. `AUTH_HASH` steht literal in der Host-`.env`
+## 2. Keine Auth-Secrets im Stack
 
-`/opt/stacks/dev-vm/.env` enthaelt den Hash bei neuen oder rotierten Werten
-einfach-quotiert, z. B. `AUTH_HASH='$2a$14$…'`. Compose interpoliert unquotierte
-`$`-Sequenzen in `.env`-Werten; einfache Anfuehrungszeichen erhalten den Hash
-literal. Das fruehere Portainer-`$$`-Escaping ist Historie und keine aktuelle
-Paste-Anweisung. Vor jedem weiteren Compose-Deploy muss ein vorhandener
-unquotierter Wert geprueft werden: Compose muss den Hash korrekt erhalten, und
-der effektive Wert muss zum laufenden Auth-Container passen. Wenn nicht, den
-Wert manuell einfach quotieren. Deploy-Skripte schreiben die Host-`.env` nie um.
-
-**Nicht "aufraeumen", was im laufenden Container steht.** Im Zweifel
-`docker inspect code-auth-remote` gegenpruefen; der Container muss `$2` am
-Hash-Anfang erhalten.
-Der Sidecar failt closed, wenn `ensure_bcrypt()` nicht mit `$2` beginnt.
-
-Das `$$` in den Compose-Heredocs (`command: sh -c "cat << 'PYEOF' …"`) ist
-**Compose-Escaping** und bleibt unangetastet — es ist ein anderer Mechanismus.
+`AUTH_USER`, `AUTH_HASH`, `AUTH_SECRET`, `SESSION_TTL` und der Sidecar
+`code-auth-remote` sind entfernt. Es gibt keinen Passwort-Hash in der
+Host-`.env` und keinen lokalen Cookie-Gate mehr. Kennungen liegen in Authentik;
+Caddy prueft sie per `forward_auth` beim Outpost. Ein App-Passwort wird nur in
+Authentik rotiert, nicht im Repo und nicht in der Compose-Datei. Deploy-Skripte
+schreiben die Host-`.env` nie um; das fruehere Portainer-`$$`-Escaping ist
+Historie.
 
 ## 3. Niemals `extra_hosts` / `host-gateway` zuruecknehmen
 
@@ -266,29 +257,33 @@ Autoupdate des Servers, nicht diesen Block.
   `Keep-Alive: timeout=5`, Cadys 2h-Default wuerde abgelaufene Sockets
   wiederverwenden (502/WS-Resets).
 - `__REMOTE_DOMAIN__` / `__CODE_SITE__` / `__OPENCODE_BASIC__` /
-  `__CORS_ORIGIN__` sind Platzhalter und werden von Hand in die **globale**
-  Caddyfile uebernommen. Der `__OPENCODE_BASIC__`-Wert gehoert nie ins Repo.
-  `__CORS_ORIGIN__` ist die eigene PWA-Origin (`https://ocweb.all-the.rest`),
-  keine Liste. Voraussetzung: der `caddy`-Service haengt an `webnet` **und**
-  `code-remote`, beide `external: true`. Ein unersetzter Platzhalter ist kein
-  Log-Fehler — mit `grep -n '__[A-Z_]*__' Caddyfile` gegenpruefen,
-  `sync.sh validate` im caddyfile-Repo faengt das nicht.
+  `__CORS_ORIGIN__` sind Platzhalter und
+  werden von Hand in die **globale** Caddyfile uebernommen. Kein Secret-Wert
+  gehoert ins Repo. `__CORS_ORIGIN__` ist die eigene PWA-Origin
+  (`https://ocweb.all-the.rest`), keine Liste. Voraussetzung: der `caddy`-
+  Service haengt an `webnet` **und** `code-remote`, beide `external: true`.
+  Ein unersetzter Platzhalter ist kein Log-Fehler — mit
+  `grep -n '__[A-Z_]*__' Caddyfile` gegenpruefen, `sync.sh validate` im
+  caddyfile-Repo faengt das nicht.
+- `@api_denied` darf nicht zurueckkommen: es hat jedes `Authorization` ausser
+  der einen statischen Kennung mit 401 beantwortet, BEVOR `forward_auth` fuer
+  App-Passwoerter laufen konnte (gemessen 2026-12-18). `/api/*` mit Basic geht
+  durch `@api_auth` zum Outpost; eine statische Edge-Kennung gibt es nicht.
 
-## 12. `AUTH_HASH` ist bcrypt oder PBKDF2 — kein Klartext-Fallback
+## 12. Kein lokales Passwort-Hash mehr
 
-Der Sidecar `code-auth-remote` failt closed: unbekanntes Format -> `SystemExit`,
-bcrypt-Hash ohne Modul -> refuses to start. Das ist gewollt. Kein "Fallback auf
-Klartext-Vergleich" einbauen, um einen Start zu erzwingen — der Fehler soll an
-der Ursache sichtbar sein.
+Der bcrypt-/PBKDF2-Sidecar ist entfernt. Ein 401 auf `/api/*` kommt vom
+Authentik-Outpost (abgelehnte Kennung oder nicht erreichbar), nicht von einem
+lokalen Hash-Vergleich. Keinen Klartext-Fallback oder lokalen Gate wieder
+einbauen.
 
-## 13. Nicht verwechseln: `AUTH_HASH` ist nicht `OPENCODE_PASSWORD`
+## 13. Client-Kennung ist nicht `OPENCODE_PASSWORD`
 
-`AUTH_HASH` = Login-Seite (Cookie-Gate, bcrypt, `AUTH_USER`).
-`OPENCODE_PASSWORD` = `opencode serve`-Serverpasswort, das Caddy per
-`header_up Authorization` injiziert; die beiden sind absichtlich verschieden,
-der Login der Login-Seite hat damit nichts zu tun. Ein 401 auf `/api/login` ist
-ein `AUTH_HASH`-Problem, ein 401 auf `/api/info` ein Basic-Problem.
-Diagnosebefehle stehen in [`../AGENTS.md`](../AGENTS.md) Abschnitt 6.
+Der Client authentisiert sich bei Authentik (Session-Cookie oder App-Passwort
+per Basic). `OPENCODE_PASSWORD` ist das `opencode serve`-Serverpasswort, das
+Caddy per `header_up Authorization` injiziert; der Client sieht es nie. Die
+beiden sind absichtlich verschieden. Diagnose: [`../AGENTS.md`](../AGENTS.md)
+Abschnitt 6.
 
 ## 14. `/projects` liegt auf einem 100-GB-Loopback — die sieben Regeln
 
@@ -359,17 +354,17 @@ sind. Vollstaendige Begruendung: [`TAILSCALE-PLAN.md`](TAILSCALE-PLAN.md).
    gibt in jedem Fehlerfall `return 0` und loggt eine Warnung. Der Weg ist
    additiv, keine Voraussetzung fuer den Betrieb.
 6. **`forward_auth` bleibt unangetastet.** Der Tailnet-Weg umgeht Caddy
-   komplett; er ist ein **Zusaetzlich**-Eingang, kein Ersatz. Wer die
-   Cookie-Kette entfernt, macht `remote-code.<domain>` ungeschuetzt — die
+   komplett; er ist ein **Zusaetzlich**-Eingang, kein Ersatz. Wer den
+   Outpost-Gate entfernt, macht `remote-code.<domain>` ungeschuetzt — die
    injizierte `header_up Authorization` ist kein Ersatz fuer ein Gate. Ebenso
    §11 unveraendert lassen. Verworfene Alternative („Domain selbst als
    Tailscale-Endpunkt"): `TAILSCALE-PLAN.md` Abschnitt 6.
 
 Sichtbar ueber den Tailnet-Weg ist jeder Port, auf dem in **`code-dev` selbst**
 etwas lauscht (der Userspace-Netzstack leitet auf das Loopback *dieses*
-Containers weiter). Nicht sichtbar: `dind` und seine Testcontainer sowie
-`code-auth-remote:8081` — andere Netzraeume, siehe §7. Wer von aussen auf eine
-DB im DinD will, braucht einen Forwarder **in** `code-dev`, nicht `extra_hosts`.
+Containers weiter). Nicht sichtbar: `dind` und seine Testcontainer — anderer
+Netzraum, siehe §7. Wer von aussen auf eine DB im DinD will, braucht einen
+Forwarder **in** `code-dev`, nicht `extra_hosts`.
 
 ## 16. Git-Identitaet kommt aus dem Image, nicht aus `~/.gitconfig`
 
@@ -430,25 +425,23 @@ Gilt fuer die Site `remote-code`. Vor dem
 Catch-all-`handle` steht ein `@options method OPTIONS`-Block mit statischem 204
 und den `Access-Control-Allow-*`-Headern.
 
-Warum: ein Preflight traegt per Spezifikation nie Cookies; `forward_auth` sieht
-damit keinen `auth`-Cookie, antwortet 401, `handle_response @denied` macht daraus
-`redir * /login.html 302` — und der Browser bricht den Preflight ab. Der Block
-ist die einzige Stelle, an der die Origin ohne Cookie durchgelassen werden kann.
-**ACAO an echten Responses soll** separat aus `opencode serve --cors` kommen
-(§18; `CORS_ORIGIN` kommt aus der Host-`.env`).
+Warum: ein Preflight traegt per Spezifikation nie Cookies/Authorization;
+`forward_auth` sieht damit keine Kennung, der Outpost antwortet 302 in den
+Login-Flow — und der Browser bricht den Preflight ab. Der Block ist die einzige
+Stelle, an der die Origin ohne Kennung durchgelassen werden kann. **ACAO an
+echten Responses kommt** zusaetzlich aus der Caddyfile (`@api_auth`)
+und soll separat aus `opencode serve --cors` kommen (§18; `CORS_ORIGIN` kommt
+aus der Host-`.env`).
 
 **Grenzen — beide sind gewollt und keine Bugs:**
 
-1. **Die pfadspezifischen Handles stehen davor** (`/login.html`, `/api/login`,
-   `/api/me`, `/api/logout`, `/sw.js`) — als Quellreihenfolge, nicht als Absicht;
-   ihr OPTIONS trifft diesen Block **nie**. Wer die Reihenfolge nicht von der
-   Quelle abhaengig haben will, muss `route`-Bloecke oder `handle`-Reihenfolge
-   bewusst setzen. Was ein solches OPTIONS bekommt, ist pro Route verschieden und
-   **ohne** CORS-Header: `/api/login`, `/api/me`, `/api/logout` -> der Sidecar
-   antwortet `501 Unsupported method`; `/sw.js` -> `respond` dieses Blocks,
-   200; `/login.html` -> `file_server`. Heute harmlos (Login same-origin).
-   **Latente Falle:** wird das Login cross-origin, sind genau die drei API-Routen
-   betroffen und brauchen ein eigenes `OPTIONS`-Handling.
+1. **Die pfadspezifischen Handles stehen davor** (`/api/logout`, `/sw.js`) — als
+   Quellreihenfolge, nicht als Absicht; ihr OPTIONS trifft diesen Block **nie**.
+   Wer die Reihenfolge nicht von der Quelle abhaengig haben will, muss
+   `route`-Bloecke oder `handle`-Reihenfolge bewusst setzen. Was ein solches
+   OPTIONS bekommt, ist pro Route verschieden und **ohne** CORS-Header:
+   `/api/logout` -> 302 auf die End-Session-URL; `/sw.js` -> `respond` dieses
+   Blocks, 200. Kein Preflight-Ziel der PWA.
 2. **Der Blanket-OPTIONS umgeht `forward_auth` fuer alle uebrigen Pfade.**
    Unkritisch: die Antwort ist statisch, bodyless und origin-gebunden (kein `*`),
    der Upstream sieht die Anfrage nie. **Aber** kuenftige Endpunkte, die selbst

@@ -13,6 +13,8 @@ unabhängigen Review und erfolgreicher Verifikation entfernt.
 > der Abschnitt 2026-11-02 und `AGENTS.md` §1/§2: Push per `rsync`/`ssh` nach
 > `/opt/stacks/<stack>/compose.yaml`, Env nur in der Host-`.env`.
 
+## 2026-12-18
+
 ## 2026-11-02
 
 - [ ] **Offene Drift: `MEMORY_LIMIT`/`MEMSWAP_LIMIT` Repo 5g/9g vs. Live
