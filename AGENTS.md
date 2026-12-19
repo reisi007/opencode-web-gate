@@ -46,7 +46,7 @@ Ein Stack auf `root@reisinger.pictures` (AlmaLinux 9, SELinux enforcing): `dev-v
 Messen, nicht raten; Secrets nie ausgeben. Es gibt keinen Auth-Container mehr — die Identität kommt vom Authentik-Outpost (`identity`-Stack, siehe dessen Runbook). Für den Zugang zählt der HTTP-Test (mit einem gültigen App-Passwort, nie im Repo):
 
 ```bash
-curl -sS -o /dev/null -w '%{http_code}\n' -u 'akadmin:<APP-PASSWORT>' https://remote-code.all-the.rest/api/info   # 200
+curl -sS -o /dev/null -w '%{http_code}\n' -u 'opencode:<APP-PASSWORT>' https://remote-code.all-the.rest/api/info   # 200
 curl -sS -o /dev/null -w '%{http_code}\n' https://remote-code.all-the.rest/api/info                              # 302 (Outpost-Login)
 ```
 
