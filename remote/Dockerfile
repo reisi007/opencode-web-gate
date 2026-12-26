@@ -212,6 +212,22 @@ RUN chmod +x /usr/local/bin/entrypoint.sh
 COPY ram-watchdog.sh /usr/local/bin/ram-watchdog.sh
 RUN chmod +x /usr/local/bin/ram-watchdog.sh
 
+# /tmp-Begrenzung (2026-12-26): Der 100-GB-Loopback deckelt nur /projects.
+# Die Agenten-Tools schreiben Arbeitskopien/Builds auch nach /tmp/opencode
+# und /tmp/<scratch> — im Writable Layer, also auf dem Host-Root. Gemessen
+# am 2026-12-26: /tmp/opencode 101 GB in code-dev, Host-Root zu 100 % voll
+# (2 MB frei), obwohl /srv/dev-projects noch 5,1 GB frei hatte. Kein
+# bestehender Job raeumte das Container-/tmp auf.
+#
+# tmp-gc.sh loescht woechentlich Top-Level-Scratch-Eintraege aelter als
+# 7 Tage und haelt /tmp/opencode per Notbremse unter ~20 GB (aelteste
+# zuerst, nie juenger als 24 h, nie einen Eintrag, den ein laufender
+# Prozess nutzt). Der Entrypoint startet es als Hintergrundschleife;
+# bis zu diesem Image-Deploy uebernimmt ein Host-Cron denselben Job per
+# docker exec. Kein Cron im Image noetig, keine neuen Capabilities.
+COPY tmp-gc.sh /usr/local/bin/tmp-gc.sh
+RUN chmod +x /usr/local/bin/tmp-gc.sh
+
 # CARGO_BUILD_JOBS=2 (2026-09-30, RAM-Deckel war 2 GB und damit zu klein).
 #
 # Warum 2: der cgroup-OOM-Killer hat in diesem Stack wiederholt `opencode serve`

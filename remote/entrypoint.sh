@@ -279,6 +279,32 @@ if [ "${OPENCODE_AUTOUPDATE:-true}" = "true" ]; then
   watch_opencode_updates "$BIN" &
 fi
 
+# /tmp-Bereinigung (2026-12-26): woechentliche Hintergrundschleife, erster
+# Lauf sofort beim Start. Das Skript loescht nur Top-Level-Scratch-Eintraege
+# aelter als 7 Tage bzw. — als Notbremse — die aeltesten Eintraege von
+# /tmp/opencode bis unter ~20 GB, nie juenger als 24 h und nie einen
+# Eintrag, den ein laufender Prozess nutzt. Hintergrund und Messwerte:
+# Dockerfile (Abschnitt vor dem COPY von tmp-gc.sh). Per TMP_GC_ENABLED=false
+# abschaltbar; das Fehlen des Skripts ist wie beim RAM-Waechter kein
+# Startfehler, sondern schaltet die Schleife schlicht nicht ein.
+watch_tmp_gc() {
+  local interval="${TMP_GC_INTERVAL:-604800}"
+  case "$interval" in ''|*[!0-9]*) interval=604800;; esac
+  if [ "$interval" -lt 3600 ]; then interval=3600; fi # Untergrenze 1 h (Tippfehlerschutz)
+  echo "tmp-gc watcher: alle ${interval}s (erster Lauf jetzt)"
+  while true; do
+    if [ -x /usr/local/bin/tmp-gc.sh ]; then
+      /usr/local/bin/tmp-gc.sh || echo "tmp-gc: Lauf fehlgeschlagen (siehe oben)"
+    fi
+    sleep "$interval" &
+    wait "$!" 2>/dev/null || true
+  done
+}
+
+if [ "${TMP_GC_ENABLED:-true}" = "true" ] && [ -x /usr/local/bin/tmp-gc.sh ]; then
+  watch_tmp_gc &
+fi
+
 # RAM-Waechter (2026-10-02, am 2026-10-20 umgebaut; Default am 2026-10-21
 # geaendert): per Default wirkt Trigger A (cgroup-anon ohne Page-Cache) und
 # sendet bei 85 % SIGTERM an PID 1, damit opencode geordnet beendet und der
