@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# entrypoint.sh: sichtet Volumes (gh-Auth bleibt!), startet opencode serve.
+# entrypoint.sh: sichtet Volumes (gh-Auth bleibt!), startet opencode als Service.
 set -euo pipefail
 
 # DOCKER_HOST kommt aus Compose (tcp://dind:2375). Lokal ohne Sidecar: unset lassen.
@@ -333,5 +333,42 @@ if [ -n "${CORS_ORIGIN:-}" ]; then
   CORS_ARG="--cors ${CORS_ORIGIN}"
   echo "CORS: erlaube Origin ${CORS_ORIGIN}"
 fi
-echo "Starte: $BIN serve --hostname 0.0.0.0 --port $PORT $CORS_ARG (workdir /projects)"
-exec "$BIN" serve --hostname 0.0.0.0 --port "$PORT" $CORS_ARG
+
+# --- OpenCode als gemeinsamer Service (2026-12-20) --------------------------
+# Seit V2 ist OpenCode Client-Server: `serve --service` startet den einen
+# Hintergrund-Dienst, an den sich TUI, CLI und Web-Clients haengen. Vorher lief
+# hier ein normaler `serve` auf :8080 UND daneben ein zweiter Service (von
+# Clients gestartet) auf einem zufaelligen Localhost-Port - zwei Server auf
+# einer DB. Jetzt ist der oeffentliche Server selbst der Service.
+#
+# Vor dem ersten `service set` die Registrierung des alten PID-Namespace
+# entfernen. Sonst wartet OpenCode auf PID 1 (jetzt dieses Startskript)
+# und bricht ab, bevor der neue Server starten kann.
+STATE_DIR="$("$BIN" debug paths state)"
+if [ -n "$STATE_DIR" ] && [ -f "$STATE_DIR/service.json" ]; then
+  rm -f "$STATE_DIR/service.json"
+  echo "Service: stale service.json aus dem letzten Lauf entfernt"
+fi
+
+# Die Service-Konfiguration liegt in ~/.config/opencode/service.json (Volume)
+# und wird hier bei JEDEM Start aus der Umgebung gesetzt:
+#   hostname/port  ein client-seitiges `opencode service restart` landet
+#                  wieder auf 0.0.0.0:$PORT statt auf einem Zufallsport und
+#                  reisst das Web-Gate nicht ab.
+#   password       der Service-Modus ignoriert OPENCODE_PASSWORD aus der Env
+#                  und erzeugt sonst ein zufaelliges Passwort. Caddy injiziert
+#                  aber base64("opencode:$OPENCODE_PASSWORD") upstream -> der
+#                  Service-Passwort MUSS identisch sein (sonst 401 auf /api/*).
+#   cors           ueberlebt ebenfalls einen client-seitigen Restart.
+"$BIN" service set hostname 0.0.0.0
+"$BIN" service set port "$PORT"
+"$BIN" service set password "$OPENCODE_PASSWORD"
+if [ -n "${CORS_ORIGIN:-}" ]; then
+  "$BIN" service set cors "$CORS_ORIGIN"
+else
+  # Auch eine entfernte Origin im persistenten Service-Profil widerrufen.
+  "$BIN" service unset cors
+fi
+
+echo "Starte: $BIN serve --service --hostname 0.0.0.0 --port $PORT $CORS_ARG (workdir /projects)"
+exec "$BIN" serve --service --hostname 0.0.0.0 --port "$PORT" $CORS_ARG
