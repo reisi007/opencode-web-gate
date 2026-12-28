@@ -86,6 +86,24 @@
 Hintergrund und Migrationsstand:
 [`strato-vps#1`](https://github.com/reisi007/strato-vps/issues/1).
 
+## Lokale Validierung (ohne Host-Zugriff)
+
+Vor jedem Commit/PR, der `remote/deploy.sh` oder `remote/docker-compose.yml`
+anfasst, lokal (ohne SSH, ohne Host-Zugriff) prüfen:
+
+```bash
+bash -n remote/deploy.sh                          # Syntax
+bash -n remote/docker-compose.yml >/dev/null 2>&1 || true
+ratchet check                                      # Agent-Gates (6/6)
+git diff --check                                  # Whitespace
+# Compose-Struktur (benoetigt docker compose lokal):
+docker compose -f remote/docker-compose.yml config -q
+```
+
+`remote/deploy.sh --dry-run` ist die Host-seitige Validierung (read-only) und
+braucht SSH-Zugang zum VPS; sie ist kein lokaler Gate-Schritt, sondern vor jedem
+echten Deploy Pflicht.
+
 ## Statische Offline-Seite
 
 Nur noch `tunnel-down.html` liegt in `remote/web/` und wird mit
