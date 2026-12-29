@@ -124,9 +124,18 @@ case "$STALE_DAYS" in ''|*[!0-9]*) STALE_DAYS=14 ;; esac
 
 log() { echo "[$(date '+%F %T')] tmp-gc: $*"; }
 
+# Git-Aufrufe muessen auch als Container-root auf dev-eigenen
+# Worktrees funktionieren (dubious ownership sonst fail-closed und
+# Stufe C tot). safe.directory gilt nur fuer diesen einen Aufruf.
+git_gc() { git -c safe.directory='*' "$@"; }
+
 # --- Sperre gegen parallele Laeufe (Watcher vs. Host-Wrapper) ---------------
 if [ "${TMP_GC_NO_LOCK:-0}" != "1" ] && command -v flock >/dev/null 2>&1; then
   exec 9>>"$LOCK_FILE" 2>/dev/null || { log "FEHLER: Lock-Datei $LOCK_FILE nicht oeffnbar — Abbruch ohne Loeschung"; exit 1; }
+  # Cross-User: ein Root-Lauf darf das Lockfile nicht fuer den
+  # dev-Watcher unbeschreibbar hinterlassen (0644 root) — sonst ist
+  # dessen GC bis zum Container-Recreate tot.
+  chmod 666 "$LOCK_FILE" 2>/dev/null || true
   if ! flock -n 9 2>/dev/null; then
     log "uebersprungen: ein anderer tmp-gc-Lauf haelt die Sperre ($LOCK_FILE)"
     exit 0
@@ -371,14 +380,14 @@ stale_worktree_ok() {
   if [ $((now_s - mtime)) -le $((STALE_DAYS * 86400)) ]; then
     GUARD_REASON="zu frisch (Verzeichnis-mtime < ${STALE_DAYS}d)"; return 1
   fi
-  last_commit="$(git -C "$se" log -1 --format=%ct 2>/dev/null || true)"
+  last_commit="$(git_gc -C "$se" log -1 --format=%ct 2>/dev/null || true)"
   case "$last_commit" in
     ''|*[!0-9]*) GUARD_REASON="kein Commit lesbar (fail-closed)"; return 1 ;;
   esac
   if [ $((now_s - last_commit)) -le $((STALE_DAYS * 86400)) ]; then
     GUARD_REASON="letzter Commit < ${STALE_DAYS}d alt"; return 1
   fi
-  dirty="$(git -C "$se" status --porcelain --untracked-files=normal 2>/dev/null)" \
+  dirty="$(git_gc -C "$se" status --porcelain --untracked-files=normal 2>/dev/null)" \
     || { GUARD_REASON="git status nicht ausfuehrbar (fail-closed)"; return 1; }
   if [ -n "$dirty" ]; then
     GUARD_REASON="ungesicherte Aenderungen (git status nicht leer)"; return 1
@@ -388,7 +397,7 @@ stale_worktree_ok() {
   # regenerierbare Temp-Verzeichnisse (Stufe-B-Liste) sind erlaubt,
   # alles andere lehnt Stufe C fail-closed ab.
   ig_list="$(mktemp)"
-  if ! git -C "$se" status --porcelain --untracked-files=all --ignored=matching \
+  if ! git_gc -C "$se" status --porcelain --untracked-files=all --ignored=matching \
        > "$ig_list" 2>/dev/null; then
     rm -f "$ig_list"
     GUARD_REASON="git status --ignored nicht ausfuehrbar (fail-closed)"; return 1
@@ -442,9 +451,9 @@ remove_stale_worktree() {
   # Entfernung ueber das Haupt-Repo, damit die Registry konsistent
   # bleibt; schlaegt das fehl (z. B. doch dirty/locked), wird nichts
   # per Hand geloescht — der Worktree bleibt und wird geloggt.
-  common="$(git -C "$se" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
+  common="$(git_gc -C "$se" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
   main_repo="$(dirname "$common")"
-  if [ -n "$common" ] && git -C "$main_repo" worktree remove -- "$se" 2>/dev/null; then
+  if [ -n "$common" ] && git_gc -C "$main_repo" worktree remove -- "$se" 2>/dev/null; then
     log "Worktree entfernt (Stufe C, git worktree remove): $se"
   else
     log "WARN: git worktree remove fehlgeschlagen — Worktree bleibt: $se"
