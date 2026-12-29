@@ -141,6 +141,29 @@ if [[ ! -f "$candidate" || -L "$candidate" ]]; then
 fi
 trap 'rm -f -- "$candidate"' EXIT
 
+# Fail closed: an existing ordinary directory is NOT the bounded scratch
+# filesystem. Check the exact mountpoint and its documented backing image.
+require_scratch_mount() {
+  local source fstype extra backing mounted
+  if ! mounted="$(findmnt -rn --mountpoint /srv/opencode-tmp -o SOURCE,FSTYPE 2>/dev/null)" ||
+     [[ -z "$mounted" || "$mounted" == *$'\n'* ]]; then
+    echo "FEHLER: /srv/opencode-tmp ist kein eigener Mountpoint." >&2
+    return 1
+  fi
+  read -r source fstype extra <<< "$mounted"
+  if [[ ! "$source" =~ ^/dev/loop[0-9]+$ || "$fstype" != ext4 || -n "$extra" ]]; then
+    echo "FEHLER: /srv/opencode-tmp ist nicht der erwartete ext4-Loopback." >&2
+    return 1
+  fi
+  if ! backing="$(losetup --raw --noheadings --output BACK-FILE "$source" 2>/dev/null)" ||
+     [[ "$backing" != /srv/dev-opencode-tmp.img ]]; then
+    echo "FEHLER: /srv/opencode-tmp hat nicht das erwartete Loopback-Image." >&2
+    return 1
+  fi
+}
+
+require_scratch_mount || exit 1
+
 if ! command -v python3 >/dev/null 2>&1; then
   echo "FEHLER: python3 fehlt auf dem Host; die RAM-Limit-Pruefung braucht python3 (siehe remote/README.md)." >&2
   exit 1

@@ -353,7 +353,11 @@ services:
       # fuellen — der Deckel kommt von diesem Loop + tmp-gc.sh).
       # Wie /srv/dev-projects nicht im pCloud-Backup. Die Pfade in
       # fstab und hier muessen identisch bleiben.
-      - /srv/opencode-tmp:/tmp/opencode
+      - type: bind
+        source: /srv/opencode-tmp
+        target: /tmp/opencode
+        bind:
+          create_host_path: false
       - gh-config:/home/dev/.config/gh
       - gh-ssh:/home/dev/.ssh
       - opencode-data:/home/dev/.local/share/opencode
