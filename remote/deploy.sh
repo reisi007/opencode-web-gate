@@ -31,33 +31,17 @@ if [[ $# -eq 1 ]]; then
   fi
 fi
 
-CONTROL_DIR="${HOME}/.ssh/opencode-web-gate"
+# Do not create a Unix-domain SSH control socket: long macOS HOME paths can
+# exceed sockaddr_un's path limit. Also override any user SSH multiplexing
+# configuration, for both normal and dry-run invocations.
 SSH_OPTS=(
   -p "$SSH_PORT"
   -o BatchMode=yes
   -o ConnectTimeout=10
+  -o ControlMaster=no
+  -o ControlPath=none
+  -o ControlPersist=no
 )
-if [[ "$DRY_RUN" -eq 1 ]]; then
-  # Do not create a local control socket or directory during a dry run.
-  SSH_OPTS+=(-o ControlMaster=no -o ControlPath=none)
-else
-  if [[ -L "$CONTROL_DIR" ]]; then
-    echo "FEHLER: SSH-Control-Verzeichnis ist ein Symlink: ${CONTROL_DIR}" >&2
-    exit 1
-  fi
-  (umask 077 && mkdir -p "$CONTROL_DIR")
-  if [[ "$(uname -s)" == Darwin ]]; then
-    CONTROL_META="$(stat -f '%u %Lp' "$CONTROL_DIR")"
-  else
-    CONTROL_META="$(stat -c '%u %a' "$CONTROL_DIR")"
-  fi
-  read -r CONTROL_OWNER CONTROL_MODE <<< "$CONTROL_META"
-  if [[ "$CONTROL_OWNER" != "$(id -u)" || "$CONTROL_MODE" != 700 ]]; then
-    echo "FEHLER: SSH-Control-Verzeichnis muss dem aktuellen Benutzer gehören und Modus 0700 haben." >&2
-    exit 1
-  fi
-  SSH_OPTS+=(-o ControlMaster=auto -o "ControlPath=${CONTROL_DIR}/%C" -o ControlPersist=60)
-fi
 
 REMOTE_STATUS=""
 if ! REMOTE_STATUS="$(ssh "${SSH_OPTS[@]}" "$DEPLOY_TARGET" \
@@ -92,7 +76,7 @@ if [[ -z "$RSYNC_BIN" ]]; then
   exit 1
 fi
 
-# Connection-Reuse fuer Vorpruefung, rsync und Compose-Aufruf.
+# Einheitliche SSH-Optionen fuer Vorpruefung, rsync und Compose-Aufruf.
 RSH="ssh $(printf '%q ' "${SSH_OPTS[@]}")"
 RSYNC_OPTS=(--times --itemize-changes --rsh="$RSH")
 if [[ "$DRY_RUN" -eq 1 ]]; then
