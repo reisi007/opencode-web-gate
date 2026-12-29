@@ -1201,3 +1201,14 @@ Ein Boot-Check existiert bisher nicht. Details: `AGENTS.md` §14.
 | opencode-State | `/home/dev/.local/state/opencode` | `opencode-state` |
 
 
+
+## Scratch-Mount vor Deploy/Start prüfen
+
+`remote/deploy.sh` verlangt `/srv/opencode-tmp` als exakten ext4-Loopback-Mount
+mit Backing-Datei `/srv/dev-opencode-tmp.img`, bevor die aktive Compose-Datei
+ersetzt oder der Stack neu gestartet wird. Compose legt einen fehlenden
+Bind-Quellpfad nicht automatisch an. Ein vorhandenes, aber nicht gemountetes
+Verzeichnis ist dennoch kein ausreichender Nachweis: bei manuellen Compose-
+Starts dieselbe Prüfung durchführen. Docker-Neustarts beim Host-Boot umgehen
+`deploy.sh`; die Host-Mount-/Dienstabhängigkeiten vor dem Rollout separat
+prüfen und absichern. Ohne den Loopback keinen Stack starten oder neu erstellen.
