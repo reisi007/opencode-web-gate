@@ -319,6 +319,23 @@ entry_mtime() {
 }
 
 # --- Stufe B: regenerierbare Temp-Verzeichnisse in einem Worktree -----------
+# A directory name is not proof of disposability. Protect tracked and
+# nonignored untracked content (including nested repositories) and fail closed
+# when the Git inventory cannot be obtained. Only ignored/empty build trees
+# may be removed.
+worktree_temp_safe() {
+  wt_root="$1"
+  temp_path="$2"
+  case "$temp_path" in "$wt_root"/*) ;; *) return 1 ;; esac
+  relative="${temp_path#"$wt_root"/}"
+  top="$(git_gc -C "$wt_root" rev-parse --show-toplevel 2>/dev/null)" || return 1
+  [ "$top" = "$wt_root" ] || return 1
+  nested="$(find "$temp_path" -name .git -print -quit 2>/dev/null)" || return 1
+  [ -z "$nested" ] || return 1
+  files="$(git_gc -C "$wt_root" --literal-pathspecs ls-files --cached --others --exclude-standard -- "$relative" 2>/dev/null)" || return 1
+  [ -z "$files" ]
+}
+
 prune_worktree_temps() {
   wt="$1"
   [ -d "$wt" ] && [ ! -L "$wt" ] || return 0
@@ -364,6 +381,10 @@ prune_worktree_temps() {
     fi
     if in_use "$tdir"; then
       log "behalte (in Benutzung, Stufe B): $tdir"
+      continue
+    fi
+    if ! worktree_temp_safe "$wt" "$tdir"; then
+      log "behalte (Git-Inhalt oder nicht sicher pruefbar, Stufe B): $tdir"
       continue
     fi
     if [ "$DRY_RUN" -eq 1 ]; then
