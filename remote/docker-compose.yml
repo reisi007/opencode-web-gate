@@ -342,6 +342,18 @@ services:
       # Revert-Historie (2026-09-27): remote/README.md, Abschnitt "100-GB-
       # Loopback fuer /projects".
       - /srv/dev-projects:/projects
+      # PERSISTENTES /tmp/opencode (seit 2026-12-29): eigener 50-GB-
+      # Loopback statt Container-Writable-Layer. Ein Recreate von
+      # code-dev verwarf frueher alle Worktrees unter /tmp/opencode
+      # (u. a. eine gerade aktive Session: "Directory not found").
+      #   Datei (sparse)  /srv/dev-opencode-tmp.img -> fstab (loop!)
+      #   Mountpoint      /srv/opencode-tmp (1000:1000, 1777, ext4)
+      # Bewusst NICHT /srv/dev-projects (92 % voll) und KEIN Named
+      # Volume (laege auf der Host-Root und koennte sie wieder
+      # fuellen — der Deckel kommt von diesem Loop + tmp-gc.sh).
+      # Wie /srv/dev-projects nicht im pCloud-Backup. Die Pfade in
+      # fstab und hier muessen identisch bleiben.
+      - /srv/opencode-tmp:/tmp/opencode
       - gh-config:/home/dev/.config/gh
       - gh-ssh:/home/dev/.ssh
       - opencode-data:/home/dev/.local/share/opencode

@@ -8,7 +8,9 @@ STACK_NAME="dev-vm"
 REMOTE_DIR="/opt/stacks/${STACK_NAME}"
 REMOTE_ENV="${REMOTE_DIR}/.env"
 COMPOSE_FILE="${ROOT_DIR}/remote/docker-compose.yml"
-DEPLOY_TARGET="root@reisinger.pictures"
+# Seit dem DNS-Cutover der Hauptdomain zeigt reisinger.pictures NICHT
+# mehr auf den VPS; SSH laeuft ausschliesslich ueber die VPS-Subdomain.
+DEPLOY_TARGET="root@vps.reisinger.pictures"
 SSH_PORT="${SSH_PORT:-22}"
 DRY_RUN=0
 

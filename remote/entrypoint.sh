@@ -13,6 +13,15 @@ for d in "$HOME/.config/gh" "$HOME/.ssh" "$HOME/.local/share/opencode" "$HOME/.c
     sudo chown -R "$(id -u):$(id -g)" "$d" 2>/dev/null || true
   fi
 done
+# /tmp/opencode ist ein Bind-Mount auf das Host-Loopback
+# (/srv/opencode-tmp, compose): NICHT rekursiv anfassen (Inhalte sind
+# Scratch aller User), nur den Mountpoint selbst heilen — falls er je
+# von Docker als root:root 755 neu angelegt wurde (fstab-Loop weg),
+# statt dev lahmzulegen. Das Image-mkdir/1777 wird vom Mount schattiert.
+if [ -d /tmp/opencode ] && [ ! -O /tmp/opencode ] 2>/dev/null; then
+  sudo chown "$(id -u):$(id -g)" /tmp/opencode 2>/dev/null || true
+fi
+chmod 1777 /tmp/opencode 2>/dev/null || true
 chmod 700 "$HOME/.ssh" 2>/dev/null || true
 
 # Git-Identitaet zusaetzlich in die globale Config schreiben.
