@@ -17,6 +17,10 @@ on:
       # per COPY im Image landet. Jede per COPY/Dockerfile eingebundene Datei
       # gehoert hierher, sonst driftet das Image von der Quelle weg.
       - "remote/ram-watchdog.sh"
+      # tmp-gc.sh ebenso (2026-12-29): landet per COPY im Image; ohne
+      # diese Zeile baut die CI bei reinen tmp-gc-Aenderungen nicht und
+      # das Image driftet von der Quelle weg (nur der Daily-Lauf faengt es).
+      - "remote/tmp-gc.sh"
       - ".github/workflows/build-baseline.yml"
 
 permissions:

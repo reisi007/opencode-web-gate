@@ -131,7 +131,28 @@ git_gc() { git -c safe.directory='*' "$@"; }
 
 # --- Sperre gegen parallele Laeufe (Watcher vs. Host-Wrapper) ---------------
 if [ "${TMP_GC_NO_LOCK:-0}" != "1" ] && command -v flock >/dev/null 2>&1; then
-  exec 9>>"$LOCK_FILE" 2>/dev/null || { log "FEHLER: Lock-Datei $LOCK_FILE nicht oeffnbar — Abbruch ohne Loeschung"; exit 1; }
+  # Probe in der Subshell: ein fehlschlagendes `exec`-Redirection in
+  # der Hauptshell wuerde dash/sh sofort beenden (Sonder-Builtin).
+  if ! ( exec 9>>"$LOCK_FILE" ) 2>/dev/null; then
+    # Cross-User-Fall (live 2026-12-29 erlebt): ein von `dev`
+    # angelegtes 0644-Lockfile laesst sich vom gemappten
+    # Container-root nicht oeffnen (UserNS/SELinux) — der Lauf darf
+    # daran nicht fail-closed sterben, sondern faellt auf ein
+    # per-User-Lock zurueck (Parallelschutz dann nur pro User;
+    # die Git-/Session-/Re-Check-Guards bleiben unberuehrt).
+    FALLBACK_LOCK="/tmp/.tmp-gc.$(id -u 2>/dev/null || echo x).lock"
+    log "WARNUNG: Lock-Datei $LOCK_FILE nicht oeffnbar (fremde Rechte?) — Fallback auf $FALLBACK_LOCK"
+    LOCK_FILE="$FALLBACK_LOCK"
+    # Ebenfalls per Subshell-Probe: ein `exec`-Fehler in der
+    # Hauptshell beendet dash sonst still mit Exit 2 vor dem ||.
+    if ! ( exec 9>>"$LOCK_FILE" ) 2>/dev/null; then
+      log "FEHLER: auch Fallback-Lock $LOCK_FILE nicht oeffnbar — Abbruch ohne Loeschung"
+      exit 1
+    fi
+    exec 9>>"$LOCK_FILE" 2>/dev/null || { log "FEHLER: auch Fallback-Lock $LOCK_FILE nicht oeffnbar — Abbruch ohne Loeschung"; exit 1; }
+  else
+    exec 9>>"$LOCK_FILE" 2>/dev/null || { log "FEHLER: Lock-Datei $LOCK_FILE nicht oeffnbar — Abbruch ohne Loeschung"; exit 1; }
+  fi
   # Cross-User: ein Root-Lauf darf das Lockfile nicht fuer den
   # dev-Watcher unbeschreibbar hinterlassen (0644 root) — sonst ist
   # dessen GC bis zum Container-Recreate tot.

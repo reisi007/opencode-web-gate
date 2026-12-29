@@ -63,7 +63,7 @@ run_gc() {
   TMP_GC_SCRATCH_DIR="$CASE/scratch" \
   TMP_GC_PROJECTS_DIR="$CASE/projects" \
   TMP_GC_PROC_ROOT="${GC_PROC_ROOT:-$CASE/proc}" \
-  TMP_GC_LOCK_FILE="$CASE/.lock" \
+  TMP_GC_LOCK_FILE="${GC_LOCK_FILE:-$CASE/.lock}" \
   TMP_GC_SESSION_DB="${GC_SESSION_DB:-$CASE/no-such.db}" \
   TMP_GC_MAX_GB="${GC_MAX_GB:-0}" \
   TMP_GC_MIN_AGE_HOURS="${GC_MIN_AGE:-0}" \
@@ -76,7 +76,7 @@ run_gc() {
 
 reset_gc_env() {
   GC_PROC_ROOT=""; GC_SESSION_DB=""; GC_MAX_GB=0; GC_MIN_AGE=0
-  GC_ALLOW_STALE=0; GC_STALE_DAYS=14; GC_DRY=""; GC_NO_LOCK=0
+  GC_ALLOW_STALE=0; GC_STALE_DAYS=14; GC_DRY=""; GC_NO_LOCK=0; GC_LOCK_FILE=""
 }
 
 # --- 1. Active dirty worktree survives even MAX=0/MIN_AGE=0 (old emergency) --
@@ -291,5 +291,22 @@ run_gc
 grep -q 'WARNUNG: kein flock' "$CASE/out.log" || die "15: missing-flock warning not logged"
 [ ! -e "$CASE/scratch/plain-old" ] || die "15: plain scratch not deleted in no-lock run"
 pass "15 missing flock warns loudly"
+
+# --- 16. Unopenable lock file (cross-user, live 2026-12-29): fallback ---------
+if command -v flock >/dev/null 2>&1; then
+setup_case c16; reset_gc_env
+rm -f "/tmp/.tmp-gc.$(id -u).lock" 2>/dev/null
+mkdir -p "$CASE/scratch/plain-old" "$CASE/.lock"
+printf 'x\n' > "$CASE/scratch/plain-old/f"
+old_touch "$CASE/scratch/plain-old"
+GC_LOCK_FILE="$CASE/.lock"
+run_gc
+[ ! -e "$CASE/scratch/plain-old" ] || die "16: fallback lock run did not delete plain scratch"
+grep -q 'Fallback auf' "$CASE/out.log" || die "16: lock fallback not logged"
+rm -f "/tmp/.tmp-gc.$(id -u).lock" 2>/dev/null
+pass "16 unopenable lock falls back to per-user lock"
+else
+  printf 'skip: 16 (no flock binary)\n'
+fi
 
 printf 'tmp-gc offline tests: PASS\n'
