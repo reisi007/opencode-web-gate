@@ -104,7 +104,16 @@ pass "2 clean worktree kept while stage C gated off"
 setup_case c3; make_repo "$CASE"; reset_gc_env
 git -C "$CASE/projects/repo" worktree add -q "$CASE/scratch/wt-dirty" -b b-dirty \
   || die "worktree fixture failed"
-mkdir -p "$CASE/scratch/wt-dirty/node_modules/pkg" "$CASE/scratch/wt-dirty/target/debug"
+mkdir -p "$CASE/scratch/wt-dirty/node_modules/pkg" "$CASE/scratch/wt-dirty/target/debug" \
+  "$CASE/scratch/wt-dirty/src/target" "$CASE/scratch/wt-dirty/.cache"
+printf '/node_modules/\n/target/\n' > "$CASE/scratch/wt-dirty/.gitignore"
+printf 'original\n' > "$CASE/scratch/wt-dirty/src/target/source.txt"
+git -C "$CASE/scratch/wt-dirty" add .gitignore src/target/source.txt
+git -C "$CASE/scratch/wt-dirty" -c user.email=t@t -c user.name=t commit -qm fixture
+printf 'uncommitted\n' >> "$CASE/scratch/wt-dirty/src/target/source.txt"
+printf 'untracked user data\n' > "$CASE/scratch/wt-dirty/.cache/note.txt"
+old_touch "$CASE/scratch/wt-dirty/src/target"
+old_touch "$CASE/scratch/wt-dirty/.cache"
 printf 'x\n' > "$CASE/scratch/wt-dirty/node_modules/pkg/i.js"
 printf 'dirty\n' >> "$CASE/scratch/wt-dirty/tracked.txt"
 old_touch "$CASE/scratch/wt-dirty"
@@ -115,6 +124,8 @@ run_gc
 [ ! -e "$CASE/scratch/wt-dirty/node_modules" ] || die "3: node_modules not pruned in stage B"
 [ ! -e "$CASE/scratch/wt-dirty/target" ] || die "3: target not pruned in stage B"
 grep -q 'dirty' "$CASE/scratch/wt-dirty/tracked.txt" || die "3: uncommitted change lost"
+grep -q 'uncommitted' "$CASE/scratch/wt-dirty/src/target/source.txt" || die "3: tracked target source lost"
+[ -f "$CASE/scratch/wt-dirty/.cache/note.txt" ] || die "3: nonignored untracked cache data lost"
 pass "3 stage B prunes temps, dirty worktree itself kept"
 
 # --- 4. Stage C: stale, clean, unlocked worktree removed via git ------------
