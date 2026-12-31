@@ -2,6 +2,52 @@
 # entrypoint.sh: sichtet Volumes (gh-Auth bleibt!), startet opencode als Service.
 set -euo pipefail
 
+# Before any chmod/chown, background GC or service startup: a Docker bind
+# of the ordinary host directory can exist even if its loopback mount failed.
+# Inspect the actual mount *inside this namespace*, not merely the pathname.
+# The kernel backing_file record is read-only and must identify our exact image.
+# No fallback to a plain directory; missing evidence is a startup failure.
+require_scratch_filesystem() {
+  local mountinfo="${1:-/proc/self/mountinfo}"
+  local sysblock="${2:-/sys/dev/block}"
+  local device backing record
+  if ! record="$(awk '
+    $5 == "/tmp/opencode" {
+      count++
+      for (i = 7; i <= NF; i++) {
+        if ($i == "-") {
+          if ($4 == "/" && $(i+1) == "ext4" &&
+              $(i+2) ~ /^\/dev\/loop[0-9]+$/ &&
+              $3 ~ /^[0-9]+:[0-9]+$/) {
+            device = $3
+            valid++
+          }
+          break
+        }
+      }
+    }
+    END {
+      if (count != 1 || valid != 1) exit 1
+      print device
+    }
+  ' "$mountinfo" 2>/dev/null)" || [[ -z "$record" ]]; then
+    echo "FEHLER: /tmp/opencode ist nicht das erwartete gemountete ext4-Loopback." >&2
+    return 1
+  fi
+  device="$record"
+  if ! backing="$(cat "$sysblock/$device/loop/backing_file" 2>/dev/null)" ||
+     [[ "$backing" != /srv/dev-opencode-tmp.img ]]; then
+    echo "FEHLER: /tmp/opencode: Scratch-Backing-Datei nicht sicher nachweisbar." >&2
+    return 1
+  fi
+}
+require_scratch_filesystem || exit 1
+# No silent owner/mode repair: verify the mounted root prepared by the host.
+if [[ "$(stat -c '%u:%g:%a' /tmp/opencode)" != "$(id -u):$(id -g):1777" ]]; then
+  echo "FEHLER: /tmp/opencode: falscher Eigentümer oder Modus (erwartet dev:dev 1777)." >&2
+  exit 1
+fi
+
 # DOCKER_HOST kommt aus Compose (tcp://dind:2375). Lokal ohne Sidecar: unset lassen.
 if [ -n "${DOCKER_HOST:-}" ]; then
   echo "DOCKER_HOST=$DOCKER_HOST"
@@ -13,15 +59,6 @@ for d in "$HOME/.config/gh" "$HOME/.ssh" "$HOME/.local/share/opencode" "$HOME/.c
     sudo chown -R "$(id -u):$(id -g)" "$d" 2>/dev/null || true
   fi
 done
-# /tmp/opencode ist ein Bind-Mount auf das Host-Loopback
-# (/srv/opencode-tmp, compose): NICHT rekursiv anfassen (Inhalte sind
-# Scratch aller User), nur den Mountpoint selbst heilen — falls er je
-# von Docker als root:root 755 neu angelegt wurde (fstab-Loop weg),
-# statt dev lahmzulegen. Das Image-mkdir/1777 wird vom Mount schattiert.
-if [ -d /tmp/opencode ] && [ ! -O /tmp/opencode ] 2>/dev/null; then
-  sudo chown "$(id -u):$(id -g)" /tmp/opencode 2>/dev/null || true
-fi
-chmod 1777 /tmp/opencode 2>/dev/null || true
 chmod 700 "$HOME/.ssh" 2>/dev/null || true
 
 # Git-Identitaet zusaetzlich in die globale Config schreiben.

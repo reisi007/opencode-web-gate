@@ -1210,5 +1210,18 @@ ersetzt oder der Stack neu gestartet wird. Compose legt einen fehlenden
 Bind-Quellpfad nicht automatisch an. Ein vorhandenes, aber nicht gemountetes
 Verzeichnis ist dennoch kein ausreichender Nachweis: bei manuellen Compose-
 Starts dieselbe Prüfung durchführen. Docker-Neustarts beim Host-Boot umgehen
-`deploy.sh`; die Host-Mount-/Dienstabhängigkeiten vor dem Rollout separat
-prüfen und absichern. Ohne den Loopback keinen Stack starten oder neu erstellen.
+`deploy.sh`. Das aktuelle Image prüft deshalb am Anfang des Entrypoints die
+tatsächliche Mount-Namespace-Zuordnung für `/tmp/opencode`: exakter ext4-
+Loopback-Mount (Filesystem-Root) und Kernel-Backing-Datei
+`/srv/dev-opencode-tmp.img` via `/sys/dev/block/<major>:<minor>/loop/backing_file`,
+sowie dev-Ownership und Modus 1777. Wenn diese read-only Nachweise fehlen,
+startet weder OpenCode noch die GC-Schleife; das Image repariert keinen
+falsch gemounteten Ordner. Der bereits dokumentierte Host-Loopback braucht
+keine neue Markerdatei oder neue Bind-Mounts. Vor Image-Rollout am aktuell
+laufenden Container read-only bestätigen, dass Mountinfo und sysfs sichtbar
+sind; bei fehlender Sichtbarkeit Rollout stoppen und sichere Alternative
+mit dem Owner klären. Der Host-Mount muss vor einem Start verfügbar sein;
+fehlgeschlagene Containerstarts erst nach korrekter Einbindung gezielt
+wiederholen. Host-Boot-/Dienstabhängigkeiten bleiben eine separate
+betriebliche Verfügbarkeitsmaßnahme; der Entrypoint schützt fail-closed vor
+Starts auf der falschen Platte.
