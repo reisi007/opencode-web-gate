@@ -2,7 +2,10 @@
 # Extract and run only the pure preflight function, using fake findmnt/losetup.
 set -euo pipefail
 script="$(cd "$(dirname "$0")/.." && pwd)/deploy.sh"
-source <(sed -n '/^require_scratch_mount() {$/,/^}$/p' "$script")
+tmp="$(mktemp -d)"
+trap 'rm -rf -- "$tmp"' EXIT
+sed -n '/^require_scratch_mount() {$/,/^}$/p' "$script" > "$tmp/preflight.sh"
+source "$tmp/preflight.sh"
 findmnt() {
   printf '%s\n' "${MOCK_MOUNT:-}"
   return "${MOCK_STATUS:-0}"

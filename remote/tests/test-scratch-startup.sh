@@ -2,9 +2,10 @@
 # Offline parser fixtures. Never use real mount/loop devices or Docker.
 set -euo pipefail
 script="$(cd "$(dirname "$0")/.." && pwd)/entrypoint.sh"
-source <(sed -n '/^require_scratch_filesystem() {$/,/^}$/p' "$script")
 tmp="$(mktemp -d)"
 trap 'rm -rf -- "$tmp"' EXIT
+sed -n '/^require_scratch_filesystem() {$/,/^}$/p' "$script" > "$tmp/preflight.sh"
+source "$tmp/preflight.sh"
 mkdir -p "$tmp/sys/7:42/loop" "$tmp/sys/7:43/loop"
 printf '/srv/dev-opencode-tmp.img\n' > "$tmp/sys/7:42/loop/backing_file"
 printf '/srv/dev-100g.img\n' > "$tmp/sys/7:43/loop/backing_file"
